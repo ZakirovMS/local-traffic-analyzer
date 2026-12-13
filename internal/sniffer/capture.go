@@ -115,15 +115,17 @@ func Capture(
 			if err != nil {
 				log.Printf("send full batch failed (queued for retry): %v", err)
 			}
-			if err := batcher.FlushDue(now); err != nil {
+			if err := batcher.FlushDue(time.Now()); err != nil {
 				log.Printf("send partial batch failed (queued for retry): %v", err)
 			}
 
 			if len(batcher.queue) > MAX_BATCHER_QUEUE_SIZE {
-				return fmt.Errorf("Capture: maximum batcher queue size exceeded: %w", err)
+				return fmt.Errorf("Capture: maximum batcher queue size exceeded")
 			}
 		case <-ctx.Done():
-			_ = batcher.Add(tracker.FlushAll())
+			if err := batcher.Add(tracker.FlushAll()); err != nil {
+				return fmt.Errorf("Capture: enqueue remaining flows: %w", err)
+			}
 			if err := batcher.FlushAll(); err != nil {
 				return fmt.Errorf("Capture: flush pending flows on shutdown: %w", err)
 			}

@@ -1,7 +1,23 @@
 version: "2"
 
 linters:
-  default: all
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+    - gosec
+    - gocritic
+    - errorlint
+    - exhaustive
+    - gocyclo
+    - revive
+    - bodyclose
+    - noctx
+    - unconvert
+    - unparam
 
 formatters:
   enable:

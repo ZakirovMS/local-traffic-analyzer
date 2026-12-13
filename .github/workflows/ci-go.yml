@@ -11,23 +11,40 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/ci-go.yml'
+
   pull_request:
     branches: [master]
-    paths:
-      - '**/*.go'
-      - 'go.mod'
-      - 'go.sum'
-      - '.golangci.yml'
-      - 'Dockerfile'
-      - '.dockerignore'
-      - '.github/workflows/ci-go.yml'
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
-    lint:
+  changes:
+    name: Detect Go Changes
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ github.event_name == 'push' || steps.filter.outputs.go == 'true' }}
+    steps:
+      - name: Check changed files
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            go:
+              - '**/*.go'
+              - 'go.mod'
+              - 'go.sum'
+              - '.golangci.yml'
+              - 'Dockerfile'
+              - '.dockerignore'
+              - '.github/workflows/ci-go.yml'
+
+  lint:
     name: Go Lint
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout code
@@ -52,6 +69,8 @@ jobs:
 
   test:
     name: Go Test on ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -82,8 +101,8 @@ jobs:
 
   docker-build:
     name: Docker Build
-    runs-on: ubuntu-24.04
     needs: [lint, test]
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         service: [lta-analyzer, lta-api, lta-capture, lta-launcher]

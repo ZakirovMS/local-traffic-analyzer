@@ -36,7 +36,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("connect to classifier %q: %v", cfg.GRPC.ServerAddress, err)
 	}
-	defer conn.Close()
+	defer func() {
+		if err := conn.Close(); err != nil {
+			panic(err)
+		}
+	}()
 
 	client := lta.NewLtaServiceClient(conn)
 	if err := sniffer.Capture(ctx, device, cfg.Capture, sniffer.NewGRPCLogSender(client)); err != nil {

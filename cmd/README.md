@@ -45,9 +45,17 @@ go test -race ./...
 ```bash
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 ```
-Запуск:
+Проверка кода:
 ```bash
 golangci-lint run
+```
+Форматирование кода
+```bash
+golangci-lint fmt
+```
+Проверка с автоматическим исправлением поддерживаемых замечаний
+```bash
+golangci-lint run --fix
 ```
 
 ## Как работает CI

@@ -3,6 +3,7 @@ module github.com/ZakirovMS/local-traffic-analyzer
 go 1.27.4
 
 require (
+	github.com/google/gopacket v1.1.19
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )

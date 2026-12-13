@@ -4,7 +4,7 @@
 // - protoc             (unknown)
 // source: lta/v1/logs_service.proto
 
-package rpc
+package lta
 
 import (
 	context "context"

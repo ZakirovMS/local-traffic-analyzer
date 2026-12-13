@@ -4,7 +4,7 @@ package lta.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/ZakirovMS/local-traffic-analyzer/internal/rpc";
+option go_package = "github.com/ZakirovMS/local-traffic-analyzer/gen/proto/lta/v1;lta";
 
 message LtaLog {
   uint64 resp_port = 1;

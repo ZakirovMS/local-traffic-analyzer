@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: lta/v1/logs_service.proto
 
-package rpc
+package lta
 
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -222,9 +222,9 @@ const file_lta_v1_logs_service_proto_rawDesc = "" +
 	"\x13SendLtaLogsResponse2T\n" +
 	"\n" +
 	"LtaService\x12F\n" +
-	"\vSendLtaLogs\x12\x1a.lta.v1.SendLtaLogsRequest\x1a\x1b.lta.v1.SendLtaLogsResponseB\x91\x01\n" +
+	"\vSendLtaLogs\x12\x1a.lta.v1.SendLtaLogsRequest\x1a\x1b.lta.v1.SendLtaLogsResponseB\x99\x01\n" +
 	"\n" +
-	"com.lta.v1B\x10LogsServiceProtoP\x01Z8github.com/ZakirovMS/local-traffic-analyzer/internal/rpc\xa2\x02\x03LXX\xaa\x02\x06Lta.V1\xca\x02\x06Lta\\V1\xe2\x02\x12Lta\\V1\\GPBMetadata\xea\x02\aLta::V1b\x06proto3"
+	"com.lta.v1B\x10LogsServiceProtoP\x01Z@github.com/ZakirovMS/local-traffic-analyzer/gen/proto/lta/v1;lta\xa2\x02\x03LXX\xaa\x02\x06Lta.V1\xca\x02\x06Lta\\V1\xe2\x02\x12Lta\\V1\\GPBMetadata\xea\x02\aLta::V1b\x06proto3"
 
 var (
 	file_lta_v1_logs_service_proto_rawDescOnce sync.Once

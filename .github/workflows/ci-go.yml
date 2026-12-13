@@ -7,6 +7,7 @@ on:
       - '**/*.go'
       - 'go.mod'
       - 'go.sum'
+      - '.golangci.yml'
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/ci-go.yml'
@@ -16,6 +17,7 @@ on:
       - '**/*.go'
       - 'go.mod'
       - 'go.sum'
+      - '.golangci.yml'
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/ci-go.yml'
@@ -34,18 +36,20 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
         with:
-          go-version: '1.27.3'
+          go-version: '1.27.4'
           cache: true
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@1e7e51e771db61008b38414a730f564565cf7c20
         with:
           version: v2.15.0
+          args: --config=.golangci.yml
 
   test:
     name: Go Test on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-latest, windows-latest]
     steps:
@@ -55,8 +59,14 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@0a12ed9d6a96ab950c8f026ed9f722fe0da7ef32
         with:
-          go-version: '1.27.3'
+          go-version: '1.27.4'
           cache: true
+
+      - name: Install libpcap
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpcap-dev
 
       - name: Run tests
         run: go test ./...

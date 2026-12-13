@@ -68,6 +68,11 @@
 - `build(root): add new dependence in go.mod`
 - `feat(cmd/lta-analyzer): realisation of main logic`
 
+Для работы локальной проверки именования коммитов, надо выполнить в корне проекта:
+```bash
+npm install
+```
+
 ## Связь Pull Request с Issues
 
 Каждый PR должен ссылаться на связанный Issue в описании, если такой Issue есть.

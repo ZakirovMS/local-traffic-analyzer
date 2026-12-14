@@ -2,6 +2,7 @@ package sniffer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -18,39 +19,22 @@ import (
 func SelectInterface(requestedName, requestedType string) (string, error) {
 	devices, err := pcap.FindAllDevs()
 	if err != nil {
-		return "", fmt.Errorf("SelectInterface: enumerate capture interfaces: %w", err)
+		return "",
+			fmt.Errorf("SelectInterface: enumerate capture interfaces: %w", err)
 	}
 
 	if requestedName != "" {
-		for _, dev := range devices {
-			if dev.Name != requestedName {
-				continue
-			}
-			if isLoopbackDevice(dev) {
-				return "", fmt.Errorf("SelectInterface: interface %q is loopback", requestedName)
-			}
-			foundType := classifyDevice(dev)
-			if foundType != "unknown" && foundType != requestedType {
-				return "", fmt.Errorf("SelectInterface: interface %q looks like %s, but capture.type is %s", requestedName, foundType, requestedType)
-			}
-
-			return dev.Name, nil
-		}
-
-		return "", fmt.Errorf("SelectInterface: capture interface %q was not found", requestedName)
+		return selectNamedInterface(devices, requestedName, requestedType)
 	}
 
-	for _, dev := range devices {
-		if isLoopbackDevice(dev) {
-			continue
-		}
-		if classifyDevice(dev) == requestedType && hasNonLoopbackAddress(dev) {
-			return dev.Name, nil
-		}
-	}
-
-	return "", fmt.Errorf("SelectInterface: no %s interface found automatically", requestedType)
+	return selectAutomaticInterface(devices, requestedType)
 }
+
+const (
+	BATCH_SIZE             int           = 512
+	MAX_BATCHER_QUEUE_SIZE int           = 1024
+	RETRY_INTERVAL         time.Duration = time.Duration(10) * time.Second
+)
 
 func Capture(
 	ctx context.Context,
@@ -58,103 +42,120 @@ func Capture(
 	cfg config.CaptureConfig,
 	onLog func([]ltalog.LtaLog) error,
 ) error {
-	const (
-		BATCH_SIZE             int = 512
-		MAX_BATCHER_QUEUE_SIZE int = 1024
-		RETRY_INTERVAL         int = 10
-	)
-
-	handle, err := pcap.OpenLive(
-		device,
-		cfg.Snaplen,
-		cfg.Promiscuous,
-		time.Duration(cfg.PacketTimeoutMs)*time.Millisecond,
-	)
+	handle, err := openCaptureHandle(device, cfg)
 	if err != nil {
-		return fmt.Errorf("Capture: open interface %q: %w", device, err)
+		return err
 	}
 	defer handle.Close()
 
-	if err := handle.SetBPFFilter("tcp or udp"); err != nil {
-		return fmt.Errorf("Capture: set BPF filter: %w", err)
-	}
-
 	log.Printf("capturing on %s (%s)", device, cfg.InterfaceType)
+
 	packetSource := gopacket.NewPacketSource(handle, handle.LinkType())
 	packetSource.DecodeOptions = gopacket.DecodeOptions{Lazy: true, NoCopy: true}
+
 	packets := packetSource.Packets()
+
 	tracker := NewFlowTracker()
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
+
 	batcher := newGRPCBatcher(
 		onLog,
 		BATCH_SIZE,
 		time.Duration(cfg.BatchSendIntervalSeconds)*time.Second,
-		time.Duration(RETRY_INTERVAL)*time.Second,
+		RETRY_INTERVAL,
 	)
 
 	for {
 		select {
 		case packet, ok := <-packets:
-			if !ok {
-				return fmt.Errorf("Capture: packet source closed")
+			if err := handlePacket(packet, ok, tracker); err != nil {
+				return err
 			}
-			if packet == nil {
-				continue
-			}
-			if packet.ErrorLayer() != nil {
-				continue
-			}
-			processPacket(packet, tracker)
+
 		case now := <-ticker.C:
-			err := batcher.Add(tracker.Expire(
-				now,
-				time.Duration(cfg.FlowIdleTimeoutSeconds)*time.Second,
-				time.Duration(cfg.FlowMaxAgeSeconds)*time.Second,
-			))
-			if err != nil {
-				log.Printf("send full batch failed (queued for retry): %v", err)
-			}
-			if err := batcher.FlushDue(time.Now()); err != nil {
-				log.Printf("send partial batch failed (queued for retry): %v", err)
+			if err := flushExpiredFlows(now, cfg, tracker, batcher); err != nil {
+				return err
 			}
 
-			if len(batcher.queue) > MAX_BATCHER_QUEUE_SIZE {
-				return fmt.Errorf("Capture: maximum batcher queue size exceeded")
-			}
 		case <-ctx.Done():
-			if err := batcher.Add(tracker.FlushAll()); err != nil {
-				return fmt.Errorf("Capture: enqueue remaining flows: %w", err)
-			}
-			if err := batcher.FlushAll(); err != nil {
-				return fmt.Errorf("Capture: flush pending flows on shutdown: %w", err)
-			}
-
-			return nil
+			return flushRemainingFlows(tracker, batcher)
 		}
 	}
 }
 
+func selectNamedInterface(
+	devices []pcap.Interface,
+	requestedName, requestedType string,
+) (string, error) {
+	for _, dev := range devices {
+		if dev.Name != requestedName {
+			continue
+		}
+
+		if isLoopbackDevice(dev) {
+			return "", fmt.Errorf(
+				"selectNamedInterface: interface %q is loopback",
+				requestedName,
+			)
+		}
+
+		foundType := classifyDevice(dev)
+		if foundType != "unknown" && foundType != requestedType {
+			return "", fmt.Errorf(
+				"selectNamedInterface: interface %q looks like %s, but capture.type is %s",
+				requestedName,
+				foundType,
+				requestedType,
+			)
+		}
+
+		return dev.Name, nil
+	}
+
+	return "", fmt.Errorf(
+		"selectNamedInterface: capture interface %q was not found",
+		requestedName,
+	)
+}
+
+func selectAutomaticInterface(
+	devices []pcap.Interface,
+	requestedType string,
+) (string, error) {
+	for _, dev := range devices {
+		if isLoopbackDevice(dev) {
+			continue
+		}
+
+		if classifyDevice(dev) == requestedType &&
+			hasNonLoopbackAddress(dev) {
+			return dev.Name, nil
+		}
+	}
+
+	return "", fmt.Errorf(
+		"selectAutomaticInterface: no %s interface found automatically",
+		requestedType,
+	)
+}
+
 func classifyDevice(dev pcap.Interface) string {
 	value := strings.ToLower(dev.Name + " " + dev.Description)
-	wifiHints := []string{"wifi", "wi-fi", "wireless", "wlan", "wlp", "wlo", "wlx", "802.11"}
+
+	wifiHints := []string{
+		"wifi", "wi-fi", "wireless", "wlan",
+		"wlp", "wlo", "wlx", "802.11",
+	}
 	for _, hint := range wifiHints {
 		if strings.Contains(value, hint) {
 			return "wifi"
 		}
 	}
+
 	ethernetHints := []string{
-		"ethernet",
-		"gigabit",
-		"gbe",
-		"wired",
-		"lan",
-		"enp",
-		"eno",
-		"ens",
-		"enx",
-		"eth",
-		"local area connection",
+		"ethernet", "gigabit", "gbe", "wired", "lan", "enp",
+		"eno", "ens", "enx", "eth", "local area connection",
 	}
 	for _, hint := range ethernetHints {
 		if strings.Contains(value, hint) {
@@ -170,6 +171,7 @@ func isLoopbackDevice(dev pcap.Interface) bool {
 	if dev.Name == "lo" || strings.Contains(value, "loopback") {
 		return true
 	}
+
 	if iface, err := net.InterfaceByName(dev.Name); err == nil && iface.Flags&net.FlagLoopback != 0 {
 		return true
 	}
@@ -185,6 +187,96 @@ func hasNonLoopbackAddress(dev pcap.Interface) bool {
 	}
 
 	return false
+}
+
+func openCaptureHandle(
+	device string,
+	cfg config.CaptureConfig,
+) (*pcap.Handle, error) {
+	handle, err := pcap.OpenLive(
+		device,
+		cfg.Snaplen,
+		cfg.Promiscuous,
+		time.Duration(cfg.PacketTimeoutMs)*time.Millisecond,
+	)
+	if err != nil {
+		return nil, fmt.Errorf(
+			"openCaptureHandle: open interface %q: %w",
+			device,
+			err,
+		)
+	}
+
+	if err := handle.SetBPFFilter("tcp or udp"); err != nil {
+		handle.Close()
+
+		return nil, fmt.Errorf(
+			"openCaptureHandle: set BPF filter: %w",
+			err,
+		)
+	}
+
+	return handle, nil
+}
+
+func handlePacket(
+	packet gopacket.Packet,
+	ok bool,
+	tracker *FlowTracker,
+) error {
+	if !ok {
+		return errors.New("handlePacket: packet source closed")
+	}
+
+	if packet == nil || packet.ErrorLayer() != nil {
+		return nil
+	}
+
+	processPacket(packet, tracker)
+
+	return nil
+}
+
+func flushExpiredFlows(
+	now time.Time,
+	cfg config.CaptureConfig,
+	tracker *FlowTracker,
+	batcher *grpcBatcher,
+) error {
+	expired := tracker.Expire(
+		now,
+		time.Duration(cfg.FlowIdleTimeoutSeconds)*time.Second,
+		time.Duration(cfg.FlowMaxAgeSeconds)*time.Second,
+	)
+
+	if err := batcher.Add(expired); err != nil {
+		log.Printf("send full batch failed (queued for retry): %v", err)
+	}
+
+	if err := batcher.FlushDue(time.Now()); err != nil {
+		log.Printf("send partial batch failed (queued for retry): %v", err)
+	}
+
+	if len(batcher.queue) > MAX_BATCHER_QUEUE_SIZE {
+		return errors.New("flushExpiredFlows: maximum batcher queue size exceeded")
+	}
+
+	return nil
+}
+
+func flushRemainingFlows(
+	tracker *FlowTracker,
+	batcher *grpcBatcher,
+) error {
+	if err := batcher.Add(tracker.FlushAll()); err != nil {
+		return fmt.Errorf("flushRemainingFlows: enqueue remaining flows: %w", err)
+	}
+
+	if err := batcher.FlushAll(); err != nil {
+		return fmt.Errorf("flushRemainingFlows: flush pending flows on shutdown: %w", err)
+	}
+
+	return nil
 }
 
 func processPacket(packet gopacket.Packet, tracker *FlowTracker) {
@@ -205,6 +297,7 @@ func processPacket(packet gopacket.Packet, tracker *FlowTracker) {
 	if srcIP.IsLoopback() || dstIP.IsLoopback() {
 		return
 	}
+
 	ipBytes := uint64(len(network.LayerContents()) + len(network.LayerPayload()))
 	packetTime := packet.Metadata().Timestamp
 	if packetTime.IsZero() {
@@ -213,9 +306,32 @@ func processPacket(packet gopacket.Packet, tracker *FlowTracker) {
 
 	switch transport := packet.TransportLayer().(type) {
 	case *layers.TCP:
-		flags := &TCPFlags{SYN: transport.SYN, ACK: transport.ACK, FIN: transport.FIN, RST: transport.RST}
-		tracker.AddPacket(srcIP, dstIP, uint16(transport.SrcPort), uint16(transport.DstPort), "tcp", ipBytes, packetTime, flags)
+		flags := &TCPFlags{
+			SYN: transport.SYN,
+			ACK: transport.ACK,
+			FIN: transport.FIN,
+			RST: transport.RST,
+		}
+		tracker.AddPacket(
+			srcIP,
+			dstIP,
+			uint16(transport.SrcPort),
+			uint16(transport.DstPort),
+			"tcp",
+			ipBytes,
+			packetTime,
+			flags,
+		)
 	case *layers.UDP:
-		tracker.AddPacket(srcIP, dstIP, uint16(transport.SrcPort), uint16(transport.DstPort), "udp", ipBytes, packetTime, nil)
+		tracker.AddPacket(
+			srcIP,
+			dstIP,
+			uint16(transport.SrcPort),
+			uint16(transport.DstPort),
+			"udp",
+			ipBytes,
+			packetTime,
+			nil,
+		)
 	}
 }

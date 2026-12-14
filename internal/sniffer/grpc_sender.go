@@ -88,6 +88,7 @@ func (b *grpcBatcher) sendFirst(count int) error {
 	}
 
 	batch := append([]ltalog.LtaLog(nil), b.queue[:count]...)
+
 	if err := b.send(batch); err != nil {
 		b.nextRetryAt = time.Now().Add(b.retryInterval)
 
@@ -129,6 +130,6 @@ func NewGRPCLogSender(client lta.LtaServiceClient) func([]ltalog.LtaLog) error {
 
 		_, err := client.SendLtaLogs(ctx, request)
 
-		return err
+		return fmt.Errorf("NewGRPCLogSender: %w", err)
 	}
 }

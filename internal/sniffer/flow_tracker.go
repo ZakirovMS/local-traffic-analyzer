@@ -1,9 +1,9 @@
 package sniffer
 
 import (
-	"fmt"
 	"net"
 	"sort"
+	"strconv"
 	"time"
 
 	"github.com/ZakirovMS/local-traffic-analyzer/internal/ltalog"
@@ -15,7 +15,7 @@ type endpoint struct {
 }
 
 func (e endpoint) key() string {
-	return net.JoinHostPort(e.ip, fmt.Sprint(e.port))
+	return net.JoinHostPort(e.ip, strconv.FormatUint(uint64(e.port), 10))
 }
 
 type trackedFlow struct {
@@ -48,7 +48,8 @@ func NewFlowTracker() *FlowTracker {
 }
 
 func (t *FlowTracker) AddPacket(srcIP, dstIP net.IP, srcPort, dstPort uint16, proto string,
-	ipBytes uint64, packetTime time.Time, tcpFlags *TCPFlags) {
+	ipBytes uint64, packetTime time.Time, tcpFlags *TCPFlags,
+) {
 	if srcIP == nil || dstIP == nil || srcIP.IsLoopback() || dstIP.IsLoopback() {
 		return
 	}
@@ -74,35 +75,83 @@ func (t *FlowTracker) AddPacket(srcIP, dstIP net.IP, srcPort, dstPort uint16, pr
 		t.flows[key] = f
 	}
 
-	if packetTime.After(f.lastSeen) {
-		f.lastSeen = packetTime
-	}
-	if packetTime.Before(f.log.FirstPacketTimestamp) {
-		f.log.FirstPacketTimestamp = packetTime
-	}
-	if packetTime.After(f.log.LastPacketTimestamp) {
-		f.log.LastPacketTimestamp = packetTime
-	}
+	updateFlowTimestamps(f, packetTime)
+
 	if src.key() == f.origin.key() {
-		f.log.OrigPkts++
-		f.log.OrigIPBytes += ipBytes
-		if tcpFlags != nil {
-			f.synOrigin = f.synOrigin || tcpFlags.SYN
-			f.finOrigin = f.finOrigin || tcpFlags.FIN
-			f.rstOrigin = f.rstOrigin || tcpFlags.RST
-		}
+		updateOriginStats(f, ipBytes, tcpFlags)
 	} else {
-		f.log.RespIPBytes += ipBytes
-		if tcpFlags != nil {
-			f.synAck = f.synAck || (tcpFlags.SYN && tcpFlags.ACK)
-			f.finResp = f.finResp || tcpFlags.FIN
-			f.rstResp = f.rstResp || tcpFlags.RST
-		}
+		updateResponderStats(f, ipBytes, tcpFlags)
 	}
 
 	f.log.ConnState = connectionState(f)
 }
 
+func (t *FlowTracker) Expire(now time.Time, idleTimeout, maxAge time.Duration) []ltalog.LtaLog {
+	var expired []ltalog.LtaLog
+	for key, f := range t.flows {
+		if now.Sub(f.lastSeen) >= idleTimeout || now.Sub(f.log.FirstPacketTimestamp) >= maxAge {
+			expired = append(expired, f.log)
+			delete(t.flows, key)
+		}
+	}
+
+	return expired
+}
+
+func (t *FlowTracker) FlushAll() []ltalog.LtaLog {
+	logs := make([]ltalog.LtaLog, 0, len(t.flows))
+	for key, f := range t.flows {
+		logs = append(logs, f.log)
+		delete(t.flows, key)
+	}
+
+	return logs
+}
+
+func updateFlowTimestamps(f *trackedFlow, packetTime time.Time) {
+	if packetTime.After(f.lastSeen) {
+		f.lastSeen = packetTime
+	}
+
+	if packetTime.Before(f.log.FirstPacketTimestamp) {
+		f.log.FirstPacketTimestamp = packetTime
+	}
+
+	if packetTime.After(f.log.LastPacketTimestamp) {
+		f.log.LastPacketTimestamp = packetTime
+	}
+}
+
+func updateOriginStats(
+	f *trackedFlow,
+	ipBytes uint64,
+	tcpFlags *TCPFlags,
+) {
+	f.log.OrigPkts++
+	f.log.OrigIPBytes += ipBytes
+
+	if tcpFlags != nil {
+		f.synOrigin = f.synOrigin || tcpFlags.SYN
+		f.finOrigin = f.finOrigin || tcpFlags.FIN
+		f.rstOrigin = f.rstOrigin || tcpFlags.RST
+	}
+}
+
+func updateResponderStats(
+	f *trackedFlow,
+	ipBytes uint64,
+	tcpFlags *TCPFlags,
+) {
+	f.log.RespIPBytes += ipBytes
+
+	if tcpFlags != nil {
+		f.synAck = f.synAck || (tcpFlags.SYN && tcpFlags.ACK)
+		f.finResp = f.finResp || tcpFlags.FIN
+		f.rstResp = f.rstResp || tcpFlags.RST
+	}
+}
+
+//nolint:cyclop // TCP connection state is determined by ordered conditions
 func connectionState(f *trackedFlow) string {
 	if f.log.Proto == "udp" {
 		if f.log.RespIPBytes > 0 {
@@ -110,6 +159,7 @@ func connectionState(f *trackedFlow) string {
 		}
 		return "S0"
 	}
+
 	if f.rstResp && f.synOrigin {
 		return "REJ"
 	}
@@ -137,6 +187,7 @@ func connectionState(f *trackedFlow) string {
 	if f.synOrigin {
 		return "S0"
 	}
+
 	return "OTH"
 }
 
@@ -144,26 +195,4 @@ func makeFlowKey(a, b endpoint, proto string) string {
 	parts := []string{a.key(), b.key()}
 	sort.Strings(parts)
 	return proto + "|" + parts[0] + "|" + parts[1]
-}
-
-func (t *FlowTracker) Expire(now time.Time, idleTimeout, maxAge time.Duration) []ltalog.LtaLog {
-	var expired []ltalog.LtaLog
-	for key, f := range t.flows {
-		if now.Sub(f.lastSeen) >= idleTimeout || now.Sub(f.log.FirstPacketTimestamp) >= maxAge {
-			expired = append(expired, f.log)
-			delete(t.flows, key)
-		}
-	}
-
-	return expired
-}
-
-func (t *FlowTracker) FlushAll() []ltalog.LtaLog {
-	logs := make([]ltalog.LtaLog, 0, len(t.flows))
-	for key, f := range t.flows {
-		logs = append(logs, f.log)
-		delete(t.flows, key)
-	}
-
-	return logs
 }

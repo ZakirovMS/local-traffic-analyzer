@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+
 import {
   ArrowDown,
   ArrowUp,
@@ -9,7 +10,8 @@ import {
   Search,
 } from 'lucide-react'
 
-import { trafficLogs } from '../../features/traffic-logs/mockData'
+import { useTrafficFilters } from '../../features/traffic-logs/useTrafficFilters'
+
 import type {
   SortDirection,
   SortKey,
@@ -31,6 +33,8 @@ const columns: { key: SortKey; label: string }[] = [
 
 const numberFormatter = new Intl.NumberFormat('en-US')
 
+const DEFAULT_PAGE_SIZE = 8
+
 function formatTimestamp(value: string) {
   return value.replace('T', ' ').replace('Z', ' UTC')
 }
@@ -43,10 +47,10 @@ function formatCell(log: TrafficLog, key: SortKey): string {
     case 'last_packet_timestamp':
       return formatTimestamp(value as string)
 
+    case 'resp_port':
     case 'orig_pkts':
     case 'orig_ip_bytes':
     case 'resp_ip_bytes':
-    case 'resp_port':
       return numberFormatter.format(value as number)
 
     case 'malicious_probability':
@@ -59,68 +63,70 @@ function formatCell(log: TrafficLog, key: SortKey): string {
 }
 
 function TrafficLogs() {
+  // Shared records and global filter reset.
+  const {
+    filteredLogs: sharedLogs,
+    resetFilters: resetGlobalFilters,
+  } = useTrafficFilters()
+
+  // Local filters.
   const [search, setSearch] = useState('')
-  const [protocol, setProtocol] = useState('all')
-  const [connectionState, setConnectionState] = useState('all')
   const [minProbability, setMinProbability] = useState('')
   const [maxProbability, setMaxProbability] = useState('')
 
+  // Sorting.
   const [sortKey, setSortKey] = useState<SortKey>(
     'first_packet_timestamp',
   )
+
   const [sortDirection, setSortDirection] =
     useState<SortDirection>('desc')
 
+  // Pagination.
   const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(8)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
 
-  const connectionStates = useMemo(
-    () =>
-      Array.from(new Set(trafficLogs.map((log) => log.conn_state))).sort(),
-    [],
-  )
-
+  // Apply local search and probability filters to globally filtered data.
   const filteredLogs = useMemo(() => {
     const query = search.trim().toLowerCase()
 
-    return trafficLogs.filter((log) => {
+    const min =
+      minProbability === '' ? null : Number(minProbability) / 100
+
+    const max =
+      maxProbability === '' ? null : Number(maxProbability) / 100
+
+    // Invalid probability range.
+    if (
+      (min !== null && !Number.isFinite(min)) ||
+      (max !== null && !Number.isFinite(max)) ||
+      (min !== null && max !== null && min > max)
+    ) {
+      return []
+    }
+
+    return sharedLogs.filter((log) => {
       const matchesSearch =
         query === '' ||
         Object.values(log).some((value) =>
           String(value).toLowerCase().includes(query),
         )
 
-      const matchesProtocol =
-        protocol === 'all' || log.proto === protocol
-
-      const matchesConnectionState =
-        connectionState === 'all' ||
-        log.conn_state === connectionState
-
       const matchesMinProbability =
-        minProbability === '' ||
-        log.malicious_probability >= Number(minProbability) / 100
+        min === null || log.malicious_probability >= min
 
       const matchesMaxProbability =
-        maxProbability === '' ||
-        log.malicious_probability <= Number(maxProbability) / 100
+        max === null || log.malicious_probability <= max
 
       return (
         matchesSearch &&
-        matchesProtocol &&
-        matchesConnectionState &&
         matchesMinProbability &&
         matchesMaxProbability
       )
     })
-  }, [
-    search,
-    protocol,
-    connectionState,
-    minProbability,
-    maxProbability,
-  ])
+  }, [sharedLogs, search, minProbability, maxProbability])
 
+  // Sorting.
   const sortedLogs = useMemo(() => {
     return [...filteredLogs].sort((a, b) => {
       const firstValue = a[sortKey]
@@ -145,6 +151,7 @@ function TrafficLogs() {
     })
   }, [filteredLogs, sortKey, sortDirection])
 
+  // Pagination.
   const totalPages = Math.max(
     1,
     Math.ceil(sortedLogs.length / pageSize),
@@ -167,6 +174,7 @@ function TrafficLogs() {
     sortedLogs.length,
   )
 
+  // Sorting handler.
   function handleSort(key: SortKey) {
     if (sortKey === key) {
       setSortDirection((previous) =>
@@ -174,6 +182,7 @@ function TrafficLogs() {
       )
     } else {
       setSortKey(key)
+
       setSortDirection(
         key === 'first_packet_timestamp' ||
           key === 'last_packet_timestamp'
@@ -183,17 +192,20 @@ function TrafficLogs() {
     }
   }
 
+  // Reset local and global filters.
   function resetFilters() {
     setSearch('')
-    setProtocol('all')
-    setConnectionState('all')
     setMinProbability('')
     setMaxProbability('')
     setCurrentPage(1)
+
+    resetGlobalFilters()
   }
 
   return (
     <div className="traffic-logs-page">
+      {/* Page heading */}
+
       <div className="page-heading">
         <div>
           <span className="page-eyebrow">NETWORK MONITORING</span>
@@ -205,13 +217,16 @@ function TrafficLogs() {
 
         <div className="logs-total">
           <span className="status-dot" />
-          {filteredLogs.length} groups found
+          {sortedLogs.length} groups found
         </div>
       </div>
+
+      {/* Local filters */}
 
       <section className="logs-filters">
         <div className="logs-search">
           <Search size={18} />
+
           <input
             type="search"
             placeholder="Search logs..."
@@ -225,41 +240,8 @@ function TrafficLogs() {
 
         <div className="filters-grid">
           <label className="filter-field">
-            <span>Protocol</span>
-            <select
-              value={protocol}
-              onChange={(event) => {
-                setProtocol(event.target.value)
-                setCurrentPage(1)
-              }}
-            >
-              <option value="all">All protocols</option>
-              <option value="TCP">TCP</option>
-              <option value="UDP">UDP</option>
-            </select>
-          </label>
-
-          <label className="filter-field">
-            <span>Connection state</span>
-            <select
-              value={connectionState}
-              onChange={(event) => {
-                setConnectionState(event.target.value)
-                setCurrentPage(1)
-              }}
-            >
-              <option value="all">All states</option>
-
-              {connectionStates.map((state) => (
-                <option key={state} value={state}>
-                  {state}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="filter-field">
             <span>Min. malicious probability (%)</span>
+
             <input
               type="number"
               min="0"
@@ -276,6 +258,7 @@ function TrafficLogs() {
 
           <label className="filter-field">
             <span>Max. malicious probability (%)</span>
+
             <input
               type="number"
               min="0"
@@ -301,10 +284,13 @@ function TrafficLogs() {
         </div>
       </section>
 
+      {/* Traffic records table */}
+
       <section className="logs-table-panel">
         <div className="logs-table-header">
           <div>
             <h3>Traffic records</h3>
+
             <p>
               Showing {firstItem}–{lastItem} of {sortedLogs.length} groups
             </p>
@@ -312,6 +298,7 @@ function TrafficLogs() {
 
           <label className="page-size-control">
             <span>Rows per page</span>
+
             <select
               value={pageSize}
               onChange={(event) => {
@@ -364,9 +351,9 @@ function TrafficLogs() {
             </thead>
 
             <tbody>
-              {paginatedLogs.map((log, index) => (
+              {paginatedLogs.map((log) => (
                 <tr
-                  key={`${log.first_packet_timestamp}-${log.last_packet_timestamp}-${log.resp_port}-${index}`}
+                  key={`${log.first_packet_timestamp}-${log.last_packet_timestamp}-${log.resp_port}`}
                 >
                   {columns.map((column) => {
                     const value = log[column.key]
@@ -439,10 +426,13 @@ function TrafficLogs() {
                   <td colSpan={columns.length}>
                     <div className="empty-logs">
                       <Search size={28} />
+
                       <strong>No records found</strong>
+
                       <span>
                         Try changing your search query or filters.
                       </span>
+
                       <button
                         type="button"
                         onClick={resetFilters}
@@ -456,6 +446,8 @@ function TrafficLogs() {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
 
         <div className="logs-pagination">
           <span>
@@ -490,8 +482,11 @@ function TrafficLogs() {
         </div>
       </section>
 
+      {/* Demo notice */}
+
       <div className="demo-notice">
         <span className="status-dot" />
+
         <span>
           Displaying fictional mock data. Probability filters use values
           from 0 to 100%.

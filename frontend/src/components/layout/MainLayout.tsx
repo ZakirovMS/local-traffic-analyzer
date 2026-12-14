@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
+import GlobalFilters from './GlobalFilters'
 
 function MainLayout() {
   return (
@@ -11,6 +12,7 @@ function MainLayout() {
         <Header />
 
         <main className="page-content">
+          <GlobalFilters />
           <Outlet />
         </main>
       </div>

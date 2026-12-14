@@ -1,10 +1,4 @@
-import {
-  Activity,
-  ArrowUpRight,
-  Database,
-  ShieldAlert,
-  ShieldCheck,
-} from 'lucide-react'
+import { Activity, Database, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import {
   Area,
@@ -19,43 +13,94 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts'
+} from "recharts";
 
-import { overviewMock } from '../../features/overview/mockData'
+import { useTrafficFilters } from "../../features/traffic-logs/useTrafficFilters";
 
-const protocolColors = ['#818cf8', '#2dd4bf']
+const COLORS = ["#818cf8", "#2dd4bf"];
 
 function Overview() {
+  const { filteredLogs } = useTrafficFilters();
+
+  const totalGroups = filteredLogs.length;
+
+  const maliciousGroups = filteredLogs.filter(
+    (log) => log.malicious_probability >= 0.5,
+  ).length;
+
+  const belowThresholdGroups = totalGroups - maliciousGroups;
+
+  const averageProbability =
+    totalGroups > 0
+      ? filteredLogs.reduce((sum, log) => sum + log.malicious_probability, 0) /
+        totalGroups
+      : 0;
+
+  const protocols = ["TCP", "UDP"]
+    .map((name) => ({
+      name,
+      value: filteredLogs.filter((log) => log.proto === name).length,
+    }))
+    .filter((item) => item.value > 0);
+
+  const trendMap = new Map<string, number>();
+
+  filteredLogs.forEach((log) => {
+    const hour = `${log.first_packet_timestamp.slice(0, 10)} ${log.first_packet_timestamp.slice(11, 13)}:00`;
+
+    trendMap.set(hour, (trendMap.get(hour) ?? 0) + 1);
+  });
+
+  const trafficTrend = Array.from(trendMap, ([time, groups]) => ({
+    time,
+    groups,
+  })).sort((a, b) => a.time.localeCompare(b.time));
+
+  const originalBytes = filteredLogs.reduce(
+    (sum, log) => sum + log.orig_ip_bytes,
+    0,
+  );
+
+  const responseBytes = filteredLogs.reduce(
+    (sum, log) => sum + log.resp_ip_bytes,
+    0,
+  );
+
+  const byteVolumes = [
+    { name: "Original endpoint", bytes: originalBytes },
+    { name: "Responder", bytes: responseBytes },
+  ];
+
   const stats = [
     {
-      title: 'Total groups',
-      value: overviewMock.totalGroups.toLocaleString('ru-RU'),
-      description: 'Recorded feature groups',
+      title: "Total groups",
+      value: totalGroups.toLocaleString("en-US"),
+      description: "Groups matching global filters",
       icon: Database,
-      color: 'blue',
+      color: "blue",
     },
     {
-      title: 'Malicious (p ≥ 0.5)',
-      value: overviewMock.maliciousGroups.toLocaleString('ru-RU'),
-      description: 'Above classification threshold',
+      title: "Malicious groups",
+      value: maliciousGroups.toLocaleString("en-US"),
+      description: "Malicious probability ≥ 50%",
       icon: ShieldAlert,
-      color: 'red',
+      color: "red",
     },
     {
-      title: 'Below threshold',
-      value: overviewMock.belowThresholdGroups.toLocaleString('ru-RU'),
-      description: 'Malicious probability below 0.5',
+      title: "Below threshold",
+      value: belowThresholdGroups.toLocaleString("en-US"),
+      description: "Malicious probability below 50%",
       icon: ShieldCheck,
-      color: 'green',
+      color: "green",
     },
     {
-      title: 'Average malicious probability',
-      value: `${(overviewMock.averageMaliciousProbability * 100).toFixed(1)}%`,
-      description: 'Across all groups',
+      title: "Average malicious probability",
+      value: `${(averageProbability * 100).toFixed(1)}%`,
+      description: "Across filtered groups",
       icon: Activity,
-      color: 'purple',
+      color: "purple",
     },
-  ]
+  ];
 
   return (
     <div className="overview-page">
@@ -65,16 +110,11 @@ function Overview() {
           <h1>Overview</h1>
           <p>Monitor network traffic groups and classification results.</p>
         </div>
-
-        <div className="period-selector">
-          <Activity size={16} />
-          <span>Demo data</span>
-        </div>
       </div>
 
       <section className="stats-grid">
         {stats.map((stat) => {
-          const Icon = stat.icon
+          const Icon = stat.icon;
 
           return (
             <article className="stat-card" key={stat.title}>
@@ -86,12 +126,9 @@ function Overview() {
               </div>
 
               <div className="stat-value">{stat.value}</div>
-
-              <div className="stat-description">
-                {stat.description}
-              </div>
+              <div className="stat-description">{stat.description}</div>
             </article>
-          )
+          );
         })}
       </section>
 
@@ -100,82 +137,68 @@ function Overview() {
           <div className="panel-header">
             <div>
               <h3>Groups over time</h3>
-              <p>Number of recorded groups by time</p>
+              <p>Groups by first packet timestamp</p>
             </div>
-
-            <span className="panel-badge">
-              <ArrowUpRight size={14} />
-              Demo
-            </span>
           </div>
 
           <div className="chart-container">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={overviewMock.trafficTrend}
-                margin={{ top: 10, right: 10, left: -15, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient
-                    id="trafficGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor="#818cf8"
-                      stopOpacity={0.3}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="#818cf8"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
+            {trafficTrend.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trafficTrend}>
+                  <defs>
+                    <linearGradient
+                      id="trafficGradient"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop offset="0%" stopColor="#818cf8" stopOpacity={0.3} />
+                      <stop offset="100%" stopColor="#818cf8" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
 
-                <CartesianGrid
-                  stroke="#252d3b"
-                  strokeDasharray="4 4"
-                  vertical={false}
-                />
+                  <CartesianGrid
+                    stroke="#252d3b"
+                    strokeDasharray="4 4"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="time"
+                    stroke="#758096"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 10 }}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    stroke="#758096"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={{ fontSize: 11 }}
+                  />
 
-                <XAxis
-                  dataKey="time"
-                  stroke="#758096"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11 }}
-                />
+                  <Tooltip
+                    contentStyle={{
+                      background: "#171e2b",
+                      border: "1px solid #30394a",
+                      borderRadius: "8px",
+                    }}
+                  />
 
-                <YAxis
-                  stroke="#758096"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-
-                <Tooltip
-                  contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
-                    color: '#f1f5f9',
-                  }}
-                />
-
-                <Area
-                  type="monotone"
-                  dataKey="groups"
-                  name="Groups"
-                  stroke="#818cf8"
-                  strokeWidth={2}
-                  fill="url(#trafficGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+                  <Area
+                    type="monotone"
+                    dataKey="groups"
+                    name="Groups"
+                    stroke="#818cf8"
+                    strokeWidth={2}
+                    fill="url(#trafficGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="chart-empty">No data for selected filters</div>
+            )}
           </div>
         </article>
 
@@ -188,46 +211,46 @@ function Overview() {
           </div>
 
           <div className="protocol-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={overviewMock.protocols}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={65}
-                  outerRadius={90}
-                  paddingAngle={5}
-                  stroke="none"
-                >
-                  {overviewMock.protocols.map((protocol, index) => (
-                    <Cell
-                      key={protocol.name}
-                      fill={protocolColors[index]}
-                    />
-                  ))}
-                </Pie>
+            {protocols.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={protocols}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={65}
+                    outerRadius={90}
+                    paddingAngle={5}
+                    stroke="none"
+                  >
+                    {protocols.map((item, index) => (
+                      <Cell key={item.name} fill={COLORS[index]} />
+                    ))}
+                  </Pie>
 
-                <Tooltip
-                  contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
-                  }}
-                  formatter={(value) => [`${value}%`, 'Share']}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+                  <Tooltip
+                    contentStyle={{
+                      background: "#171e2b",
+                      border: "1px solid #30394a",
+                      borderRadius: "8px",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="chart-empty">No data for selected filters</div>
+            )}
           </div>
 
           <div className="protocol-legend">
-            {overviewMock.protocols.map((protocol, index) => (
-              <div className="legend-item" key={protocol.name}>
+            {protocols.map((item, index) => (
+              <div className="legend-item" key={item.name}>
                 <span
                   className="legend-dot"
-                  style={{ background: protocolColors[index] }}
+                  style={{ background: COLORS[index] }}
                 />
-                <span>{protocol.name}</span>
-                <strong>{protocol.value}%</strong>
+                <span>{item.name}</span>
+                <strong>{item.value}</strong>
               </div>
             ))}
           </div>
@@ -243,46 +266,39 @@ function Overview() {
 
           <div className="volume-chart">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={overviewMock.byteVolumes}
-                layout="vertical"
-                margin={{ top: 5, right: 20, left: 15, bottom: 5 }}
-              >
+              <BarChart data={byteVolumes} layout="vertical">
                 <CartesianGrid
                   stroke="#252d3b"
                   strokeDasharray="4 4"
                   horizontal={false}
                 />
-
                 <XAxis
                   type="number"
                   stroke="#758096"
                   tickLine={false}
                   axisLine={false}
-                  tick={{ fontSize: 11 }}
                 />
-
                 <YAxis
                   type="category"
                   dataKey="name"
+                  width={130}
                   stroke="#a1aabc"
                   tickLine={false}
                   axisLine={false}
                   tick={{ fontSize: 11 }}
-                  width={130}
                 />
 
                 <Tooltip
                   contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
+                    background: "#171e2b",
+                    border: "1px solid #30394a",
+                    borderRadius: "8px",
                   }}
-                  formatter={(value) => [`${value} MB`, 'Data volume']}
                 />
 
                 <Bar
-                  dataKey="mb"
+                  dataKey="bytes"
+                  name="Bytes"
                   fill="#818cf8"
                   radius={[0, 5, 5, 0]}
                   barSize={24}
@@ -296,11 +312,11 @@ function Overview() {
       <div className="demo-notice">
         <span className="status-dot" />
         <span>
-          All displayed values are mock data and are not retrieved from ClickHouse.
+          Mock data only. All displayed metrics use the global filters above.
         </span>
       </div>
     </div>
-  )
+  );
 }
 
-export default Overview
+export default Overview;

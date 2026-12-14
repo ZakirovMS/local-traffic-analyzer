@@ -1,18 +1,18 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink } from "react-router-dom";
 import {
   Activity,
   LayoutDashboard,
   List,
   ChartNoAxesCombined,
   ShieldAlert,
-} from 'lucide-react'
+} from "lucide-react";
 
 const navigation = [
-  { title: 'Overview', path: '/', icon: LayoutDashboard },
-  { title: 'Traffic Logs', path: '/logs', icon: List },
-  { title: 'Analytics', path: '/analytics', icon: ChartNoAxesCombined },
-  { title: 'Threat Detection', path: '/threats', icon: ShieldAlert },
-]
+  { title: "Overview", path: "/", icon: LayoutDashboard },
+  { title: "Traffic Logs", path: "/logs", icon: List },
+  { title: "Analytics", path: "/analytics", icon: ChartNoAxesCombined },
+  { title: "Threat Detection", path: "/threats", icon: ShieldAlert },
+];
 
 function Sidebar() {
   return (
@@ -36,9 +36,9 @@ function Sidebar() {
             <NavLink
               key={path}
               to={path}
-              end={path === '/'}
+              end={path === "/"}
               className={({ isActive }) =>
-                `nav-link ${isActive ? 'active' : ''}`
+                `nav-link ${isActive ? "active" : ""}`
               }
             >
               <Icon size={19} />
@@ -49,14 +49,10 @@ function Sidebar() {
       </div>
 
       <div className="sidebar-footer">
-        <div className="sidebar-status">
-          <span className="status-dot" />
-          <span>Demo mode</span>
-        </div>
         <span className="sidebar-version">LTA Analyzer · v0.1.0</span>
       </div>
     </aside>
-  )
+  );
 }
 
-export default Sidebar
+export default Sidebar;

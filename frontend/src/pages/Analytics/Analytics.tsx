@@ -1,9 +1,4 @@
-import {
-  Activity,
-  Clock3,
-  Database,
-  ShieldAlert,
-} from 'lucide-react'
+import { Activity, Clock3, Database, ShieldAlert } from "lucide-react";
 
 import {
   Bar,
@@ -17,78 +12,78 @@ import {
   Tooltip,
   XAxis,
   YAxis,
-} from 'recharts'
+} from "recharts";
 
-import { trafficLogs } from '../../features/traffic-logs/mockData'
+import { useTrafficFilters } from "../../features/traffic-logs/useTrafficFilters";
 
-const COLORS = ['#818cf8', '#2dd4bf', '#fbbf24', '#fb8585', '#c084fc']
+const COLORS = ["#818cf8", "#2dd4bf", "#fbbf24", "#fb8585", "#c084fc"];
 
 const formatNumber = (value: number) =>
-  new Intl.NumberFormat('en-US').format(value)
+  new Intl.NumberFormat("en-US").format(value);
 
 function formatBytes(bytes: number) {
   if (bytes >= 1_000_000) {
-    return `${(bytes / 1_000_000).toFixed(2)} MB`
+    return `${(bytes / 1_000_000).toFixed(2)} MB`;
   }
 
   if (bytes >= 1_000) {
-    return `${(bytes / 1_000).toFixed(2)} KB`
+    return `${(bytes / 1_000).toFixed(2)} KB`;
   }
 
-  return `${bytes} B`
+  return `${bytes} B`;
 }
 
 function formatDuration(seconds: number) {
   if (seconds >= 60) {
-    return `${(seconds / 60).toFixed(1)} min`
+    return `${(seconds / 60).toFixed(1)} min`;
   }
 
-  return `${seconds.toFixed(2)} sec`
+  return `${seconds.toFixed(2)} sec`;
 }
 
 function Analytics() {
-  const totalGroups = trafficLogs.length
+  const { filteredLogs: trafficLogs } = useTrafficFilters();
+
+  const totalGroups = trafficLogs.length;
 
   const maliciousGroups = trafficLogs.filter(
     (log) => log.malicious_probability >= 0.5,
-  ).length
+  ).length;
 
   const averageMaliciousProbability =
     totalGroups > 0
-      ? trafficLogs.reduce(
-          (sum, log) => sum + log.malicious_probability,
-          0,
-        ) / totalGroups
-      : 0
+      ? trafficLogs.reduce((sum, log) => sum + log.malicious_probability, 0) /
+        totalGroups
+      : 0;
 
   const originalBytes = trafficLogs.reduce(
     (sum, log) => sum + log.orig_ip_bytes,
     0,
-  )
+  );
 
   const responseBytes = trafficLogs.reduce(
     (sum, log) => sum + log.resp_ip_bytes,
     0,
-  )
+  );
 
-  const totalBytes = originalBytes + responseBytes
+  const totalBytes = originalBytes + responseBytes;
 
   const averageDuration =
     totalGroups > 0
       ? trafficLogs.reduce((sum, log) => {
           const duration =
             Date.parse(log.last_packet_timestamp) -
-            Date.parse(log.first_packet_timestamp)
+            Date.parse(log.first_packet_timestamp);
 
-          return sum + Math.max(0, duration / 1000)
+          return sum + Math.max(0, duration / 1000);
         }, 0) / totalGroups
-      : 0
+      : 0;
 
   // Protocol distribution
-  const protocolData = ['TCP', 'UDP'].map((protocol) => ({
+  const protocolData = ["TCP", "UDP"].map((protocol) => ({
     name: protocol,
     count: trafficLogs.filter((log) => log.proto === protocol).length,
-  }))
+  }));
 
   // Connection state distribution
   const stateData = Array.from(
@@ -98,75 +93,70 @@ function Analytics() {
       name: state,
       count: trafficLogs.filter((log) => log.conn_state === state).length,
     }))
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count);
 
   // Top response ports
-  const portData = Array.from(
-    new Set(trafficLogs.map((log) => log.resp_port)),
-  )
+  const portData = Array.from(new Set(trafficLogs.map((log) => log.resp_port)))
     .map((port) => ({
       name: String(port),
       count: trafficLogs.filter((log) => log.resp_port === port).length,
     }))
     .sort((a, b) => b.count - a.count)
-    .slice(0, 5)
+    .slice(0, 5);
 
   // Malicious probability distribution
   const probabilityData = [
-    { name: '0–20%', count: 0 },
-    { name: '20–40%', count: 0 },
-    { name: '40–60%', count: 0 },
-    { name: '60–80%', count: 0 },
-    { name: '80–100%', count: 0 },
-  ]
+    { name: "0–20%", count: 0 },
+    { name: "20–40%", count: 0 },
+    { name: "40–60%", count: 0 },
+    { name: "60–80%", count: 0 },
+    { name: "80–100%", count: 0 },
+  ];
 
   trafficLogs.forEach((log) => {
-    const probability = Math.max(
-      0,
-      Math.min(1, log.malicious_probability),
-    )
+    const probability = Math.max(0, Math.min(1, log.malicious_probability));
 
-    const bucket = Math.min(4, Math.floor(probability * 5))
+    const bucket = Math.min(4, Math.floor(probability * 5));
 
-    probabilityData[bucket].count += 1
-  })
+    probabilityData[bucket].count += 1;
+  });
 
   // Bytes by endpoint role
   const bytesData = [
-    { name: 'Original endpoint', bytes: originalBytes },
-    { name: 'Responder', bytes: responseBytes },
-  ]
+    { name: "Original endpoint", bytes: originalBytes },
+    { name: "Responder", bytes: responseBytes },
+  ];
 
   const stats = [
     {
-      title: 'Total groups',
+      title: "Total groups",
       value: formatNumber(totalGroups),
-      description: 'Analyzed feature groups',
+      description: "Analyzed feature groups",
       icon: Database,
-      color: 'blue',
+      color: "blue",
     },
     {
-      title: 'Malicious groups',
+      title: "Malicious groups",
       value: formatNumber(maliciousGroups),
-      description: 'Malicious probability ≥ 50%',
+      description: "Malicious probability ≥ 50%",
       icon: ShieldAlert,
-      color: 'red',
+      color: "red",
     },
     {
-      title: 'Average malicious probability',
+      title: "Average malicious probability",
       value: `${(averageMaliciousProbability * 100).toFixed(1)}%`,
-      description: 'Average across all groups',
+      description: "Average across all groups",
       icon: Activity,
-      color: 'purple',
+      color: "purple",
     },
     {
-      title: 'Average group duration',
+      title: "Average group duration",
       value: formatDuration(averageDuration),
-      description: 'Last packet minus first packet',
+      description: "Last packet minus first packet",
       icon: Clock3,
-      color: 'green',
+      color: "green",
     },
-  ]
+  ];
 
   return (
     <div className="analytics-page">
@@ -174,9 +164,7 @@ function Analytics() {
         <div>
           <span className="page-eyebrow">DATA INSIGHTS</span>
           <h1>Analytics</h1>
-          <p>
-            Explore traffic characteristics and classification statistics.
-          </p>
+          <p>Explore traffic characteristics and classification statistics.</p>
         </div>
 
         <div className="period-selector">
@@ -187,7 +175,7 @@ function Analytics() {
 
       <section className="stats-grid">
         {stats.map((stat) => {
-          const Icon = stat.icon
+          const Icon = stat.icon;
 
           return (
             <article className="stat-card" key={stat.title}>
@@ -201,11 +189,9 @@ function Analytics() {
 
               <div className="stat-value">{stat.value}</div>
 
-              <div className="stat-description">
-                {stat.description}
-              </div>
+              <div className="stat-description">{stat.description}</div>
             </article>
-          )
+          );
         })}
       </section>
 
@@ -232,25 +218,22 @@ function Analytics() {
                   stroke="none"
                 >
                   {protocolData.map((item, index) => (
-                    <Cell
-                      key={item.name}
-                      fill={COLORS[index]}
-                    />
+                    <Cell key={item.name} fill={COLORS[index]} />
                   ))}
                 </Pie>
 
                 <Tooltip
                   contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
+                    background: "#171e2b",
+                    border: "1px solid #30394a",
+                    borderRadius: "8px",
                   }}
                 />
 
                 <Legend
                   verticalAlign="bottom"
                   formatter={(value) => (
-                    <span style={{ color: '#aeb9ca', fontSize: 11 }}>
+                    <span style={{ color: "#aeb9ca", fontSize: 11 }}>
                       {value}
                     </span>
                   )}
@@ -299,9 +282,9 @@ function Analytics() {
 
                 <Tooltip
                   contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
+                    background: "#171e2b",
+                    border: "1px solid #30394a",
+                    borderRadius: "8px",
                   }}
                 />
 
@@ -359,9 +342,9 @@ function Analytics() {
 
                 <Tooltip
                   contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
+                    background: "#171e2b",
+                    border: "1px solid #30394a",
+                    borderRadius: "8px",
                   }}
                 />
 
@@ -416,22 +399,15 @@ function Analytics() {
 
                 <Tooltip
                   contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
+                    background: "#171e2b",
+                    border: "1px solid #30394a",
+                    borderRadius: "8px",
                   }}
                 />
 
-                <Bar
-                  dataKey="count"
-                  name="Groups"
-                  radius={[5, 5, 0, 0]}
-                >
+                <Bar dataKey="count" name="Groups" radius={[5, 5, 0, 0]}>
                   {probabilityData.map((item, index) => (
-                    <Cell
-                      key={item.name}
-                      fill={COLORS[index]}
-                    />
+                    <Cell key={item.name} fill={COLORS[index]} />
                   ))}
                 </Bar>
               </BarChart>
@@ -444,9 +420,7 @@ function Analytics() {
           <div className="panel-header">
             <div>
               <h3>Bytes by endpoint role</h3>
-              <p>
-                Sum of orig_ip_bytes and resp_ip_bytes across all groups
-              </p>
+              <p>Sum of orig_ip_bytes and resp_ip_bytes across all groups</p>
             </div>
           </div>
 
@@ -479,14 +453,11 @@ function Analytics() {
 
                 <Tooltip
                   contentStyle={{
-                    background: '#171e2b',
-                    border: '1px solid #30394a',
-                    borderRadius: '8px',
+                    background: "#171e2b",
+                    border: "1px solid #30394a",
+                    borderRadius: "8px",
                   }}
-                  formatter={(value) => [
-                    formatBytes(Number(value)),
-                    'Bytes',
-                  ]}
+                  formatter={(value) => [formatBytes(Number(value)), "Bytes"]}
                 />
 
                 <Bar
@@ -496,10 +467,7 @@ function Analytics() {
                   barSize={65}
                 >
                   {bytesData.map((item, index) => (
-                    <Cell
-                      key={item.name}
-                      fill={COLORS[index]}
-                    />
+                    <Cell key={item.name} fill={COLORS[index]} />
                   ))}
                 </Bar>
               </BarChart>
@@ -528,12 +496,12 @@ function Analytics() {
       <div className="demo-notice">
         <span className="status-dot" />
         <span>
-          All metrics are calculated from fictional mock records.
-          Malicious classification uses a 0.5 threshold.
+          All metrics are calculated from fictional mock records. Malicious
+          classification uses a 0.5 threshold.
         </span>
       </div>
     </div>
-  )
+  );
 }
 
-export default Analytics
+export default Analytics;

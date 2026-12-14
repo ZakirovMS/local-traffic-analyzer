@@ -537,3 +537,376 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+/* Traffic Logs */
+
+.traffic-logs-page {
+  width: 100%;
+}
+
+.logs-total {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+  color: #aeb9ca;
+  font-size: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.logs-filters {
+  padding: 20px;
+  margin-bottom: 18px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.logs-search {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 43px;
+  padding: 0 13px;
+  color: #8390a5;
+  background: #0e1520;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.logs-search:focus-within {
+  border-color: #6366f1;
+}
+
+.logs-search input {
+  width: 100%;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.logs-search input::placeholder {
+  color: #69758b;
+}
+
+.filters-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(130px, 1fr)) auto;
+  align-items: end;
+  gap: 13px;
+  margin-top: 18px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.filter-field span,
+.page-size-control span {
+  color: #96a2b5;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.filter-field select,
+.filter-field input,
+.page-size-control select {
+  width: 100%;
+  height: 37px;
+  padding: 0 10px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 11px;
+  background: #0e1520;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  outline: none;
+}
+
+.filter-field select:focus,
+.filter-field input:focus,
+.page-size-control select:focus {
+  border-color: #6366f1;
+}
+
+.filter-field option,
+.page-size-control option {
+  color: var(--text-primary);
+  background: #141c29;
+}
+
+.reset-filters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 37px;
+  padding: 0 12px;
+  color: #aeb9ca;
+  font-size: 11px;
+  background: #202a39;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.reset-filters:hover {
+  background: #2a3649;
+}
+
+/* Table */
+
+.logs-table-panel {
+  overflow: hidden;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.logs-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 19px 21px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logs-table-header h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.logs-table-header p {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.page-size-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.page-size-control select {
+  width: 70px;
+}
+
+.logs-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.logs-table {
+  width: 100%;
+  min-width: 1500px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.logs-table th {
+  height: 49px;
+  padding: 0 15px;
+  color: #8794a9;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: #111926;
+  border-bottom: 1px solid var(--border);
+}
+
+.sort-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sort-button:hover {
+  color: #c4caff;
+}
+
+.logs-table td {
+  height: 56px;
+  padding: 0 15px;
+  color: #bdc7d6;
+  font-size: 11px;
+  white-space: nowrap;
+  border-bottom: 1px solid #222c3a;
+}
+
+.logs-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.logs-table tbody tr:hover {
+  background: #192333;
+}
+
+.timestamp-cell {
+  color: #9ba8bd !important;
+  font-size: 10px !important;
+}
+
+.protocol-badge,
+.state-badge,
+.probability-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 5px;
+}
+
+.protocol-badge.tcp {
+  color: #a5b4fc;
+  background: #252e52;
+}
+
+.protocol-badge.udp {
+  color: #5eead4;
+  background: #16423e;
+}
+
+.state-badge {
+  color: #aeb9ca;
+  background: #293344;
+}
+
+.probability-value.high-risk {
+  color: #fb9292;
+  background: #482b38;
+}
+
+.probability-value.low-risk {
+  color: #4bd8af;
+  background: #1d403b;
+}
+
+.probability-value.benign-value {
+  color: #8db9ff;
+  background: #243650;
+}
+
+/* Empty state */
+
+.empty-logs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 55px 20px;
+  color: #77849a;
+}
+
+.empty-logs strong {
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.empty-logs span {
+  font-size: 11px;
+}
+
+.empty-logs button {
+  padding: 8px 13px;
+  margin-top: 5px;
+  color: #a5b4fc;
+  font-size: 11px;
+  background: #242a48;
+  border: 1px solid #363d68;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+/* Pagination */
+
+.logs-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 20px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  border-top: 1px solid var(--border);
+}
+
+.pagination-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.pagination-buttons button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: #b6c0d0;
+  background: #202a39;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.pagination-buttons button:hover:not(:disabled) {
+  color: white;
+  background: #303d53;
+}
+
+.pagination-buttons button:disabled {
+  color: #4c586c;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Responsive */
+
+@media (max-width: 1100px) {
+  .filters-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .reset-filters {
+    align-self: end;
+  }
+}
+
+@media (max-width: 700px) {
+  .traffic-logs-page .page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .filters-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .logs-filters {
+    padding: 14px;
+  }
+
+  .logs-table-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

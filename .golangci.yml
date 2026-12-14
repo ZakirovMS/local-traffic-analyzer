@@ -3,21 +3,34 @@ version: "2"
 linters:
   default: none
   enable:
+    # Correctness
     - errcheck
     - govet
     - ineffassign
     - staticcheck
     - unused
-    - gosec
-    - gocritic
     - errorlint
+    - nilerr
+    - nilnil
+    - makezero
     - exhaustive
+
+    # Security
+    - gosec
+
+    # Code quality
+    - gocritic
+    - cyclop
     - gocyclo
-    - revive
+    - unparam
+    - unconvert
+    - prealloc
+    - perfsprint
     - bodyclose
     - noctx
-    - unconvert
-    - unparam
+
+    # Error handling
+    - wrapcheck
 
 formatters:
   enable:

@@ -1,4 +1,5 @@
 export interface TrafficLog {
+  id?: string;
   first_packet_timestamp: string;
   last_packet_timestamp: string;
   resp_port: number;
@@ -11,7 +12,7 @@ export interface TrafficLog {
   benign_probability: number;
 }
 
-export type SortKey = keyof TrafficLog;
+export type SortKey = Exclude<keyof TrafficLog, "id">;
 export type SortDirection = "asc" | "desc";
 
 export type ProtocolFilter = "all" | "TCP" | "UDP";

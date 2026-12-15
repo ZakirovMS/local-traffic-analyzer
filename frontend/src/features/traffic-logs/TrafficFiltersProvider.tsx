@@ -1,12 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { ReactNode } from "react";
 
-import { trafficLogs } from "./mockData";
 import { filterTrafficLogs } from "./trafficLogUtils";
 import { TrafficFiltersContext } from "./trafficFiltersContext";
 
-import type { TrafficFilters } from "./types";
+import type { TrafficFilters, TrafficLog } from "./types";
 
 const DEFAULT_FILTERS: TrafficFilters = {
   protocol: "all",
@@ -22,16 +21,56 @@ interface TrafficFiltersProviderProps {
 export function TrafficFiltersProvider({
   children,
 }: TrafficFiltersProviderProps) {
+  const [logs, setLogs] = useState<TrafficLog[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [filters, setFilters] = useState<TrafficFilters>(DEFAULT_FILTERS);
 
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadLogs() {
+      try {
+        const response = await fetch("/api/v1/logs", {
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to load logs: HTTP ${response.status}`);
+        }
+
+        const data: unknown = await response.json();
+
+        if (!Array.isArray(data)) {
+          throw new Error("Invalid API response: expected an array");
+        }
+
+        setLogs(data as TrafficLog[]);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setError(error instanceof Error ? error.message : "Unknown error");
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadLogs();
+
+    return () => controller.abort();
+  }, []);
+
   const filteredLogs = useMemo(
-    () => filterTrafficLogs(trafficLogs, filters),
-    [filters],
+    () => filterTrafficLogs(logs, filters),
+    [logs, filters],
   );
 
   const connectionStates = useMemo(
-    () => Array.from(new Set(trafficLogs.map((log) => log.conn_state))).sort(),
-    [],
+    () => Array.from(new Set(logs.map((log) => log.conn_state))).sort(),
+    [logs],
   );
 
   function setFilter<K extends keyof TrafficFilters>(
@@ -59,6 +98,8 @@ export function TrafficFiltersProvider({
         connectionStates,
         setFilter,
         resetFilters,
+        isLoading,
+        error,
       }}
     >
       {children}

@@ -70,20 +70,16 @@ function TrafficLogs() {
   const { filteredLogs: sharedLogs, resetFilters: resetGlobalFilters } =
     useTrafficFilters();
 
-  // Local filters.
   const [search, setSearch] = useState("");
   const [minProbability, setMinProbability] = useState("");
   const [maxProbability, setMaxProbability] = useState("");
 
-  // Sorting.
   const [sortKey, setSortKey] = useState<SortKey>("first_packet_timestamp");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 
-  // Pagination.
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-  // Apply local filters to globally filtered data.
   const filteredLogs = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -122,7 +118,6 @@ function TrafficLogs() {
     });
   }, [sharedLogs, search, minProbability, maxProbability]);
 
-  // Sorting.
   const sortedLogs = useMemo(() => {
     return [...filteredLogs].sort((a, b) => {
       const firstValue = a[sortKey];
@@ -144,7 +139,6 @@ function TrafficLogs() {
     });
   }, [filteredLogs, sortKey, sortDirection]);
 
-  // Pagination.
   const totalPages = Math.max(1, Math.ceil(sortedLogs.length / pageSize));
 
   const displayedPage = Math.min(currentPage, totalPages);
@@ -159,7 +153,6 @@ function TrafficLogs() {
 
   const lastItem = Math.min(displayedPage * pageSize, sortedLogs.length);
 
-  // Sorting handler.
   function handleSort(key: SortKey) {
     if (sortKey === key) {
       setSortDirection((previous) => (previous === "asc" ? "desc" : "asc"));
@@ -176,7 +169,6 @@ function TrafficLogs() {
     setCurrentPage(1);
   }
 
-  // Reset local and global filters.
   function resetFilters() {
     setSearch("");
     setMinProbability("");

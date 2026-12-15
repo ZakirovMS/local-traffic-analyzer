@@ -55,13 +55,11 @@ function Analytics() {
         }, 0) / totalGroups
       : 0;
 
-  // Protocol distribution.
   const protocolData = ["TCP", "UDP"].map((protocol) => ({
     name: protocol,
     count: trafficLogs.filter((log) => log.proto === protocol).length,
   }));
 
-  // Connection state distribution.
   const stateData = Array.from(
     new Set(trafficLogs.map((log) => log.conn_state)),
   )
@@ -71,7 +69,6 @@ function Analytics() {
     }))
     .sort((a, b) => b.count - a.count);
 
-  // Top response ports.
   const portData = Array.from(new Set(trafficLogs.map((log) => log.resp_port)))
     .map((port) => ({
       name: String(port),
@@ -80,7 +77,6 @@ function Analytics() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 5);
 
-  // Malicious probability distribution.
   const probabilityData = [
     { name: "0–20%", count: 0 },
     { name: "20–40%", count: 0 },
@@ -161,7 +157,6 @@ function Analytics() {
       </section>
 
       <section className="analytics-grid">
-        {/* Protocol distribution */}
         <article className="panel analytics-panel">
           <div className="panel-header">
             <div>
@@ -211,7 +206,6 @@ function Analytics() {
           </div>
         </article>
 
-        {/* Connection states */}
         <article className="panel analytics-panel">
           <div className="panel-header">
             <div>
@@ -271,7 +265,6 @@ function Analytics() {
           </div>
         </article>
 
-        {/* Response ports */}
         <article className="panel analytics-panel">
           <div className="panel-header">
             <div>
@@ -334,7 +327,6 @@ function Analytics() {
           </div>
         </article>
 
-        {/* Probability distribution */}
         <article className="panel analytics-panel">
           <div className="panel-header">
             <div>

@@ -49,7 +49,6 @@ function formatBytes(bytes: number) {
 function Overview() {
   const { filteredLogs, filters } = useTrafficFilters();
 
-  // Summary statistics.
   const totalGroups = filteredLogs.length;
 
   const maliciousGroups = filteredLogs.filter(
@@ -64,7 +63,6 @@ function Overview() {
         totalGroups
       : 0;
 
-  // Protocol distribution.
   const protocols = ["TCP", "UDP"]
     .map((name) => ({
       name,
@@ -72,7 +70,6 @@ function Overview() {
     }))
     .filter((item) => item.value > 0);
 
-  // Prepare timestamps for the traffic chart.
   const timestamps = filteredLogs
     .map((log) => Date.parse(log.first_packet_timestamp))
     .filter(Number.isFinite);
@@ -95,7 +92,6 @@ function Overview() {
     chartStart = Number.isFinite(filterStart) ? filterStart : dataStart;
     chartEnd = Number.isFinite(filterEnd) ? filterEnd : dataEnd;
 
-    // Avoid a zero-length time domain.
     if (chartEnd <= chartStart) {
       chartEnd = chartStart + 1000;
     }
@@ -106,7 +102,6 @@ function Overview() {
     const hour = 60 * minute;
     const day = 24 * hour;
 
-    // Select the bucket size based on the selected time range.
     const bucketSize =
       range <= 30 * minute
         ? minute
@@ -142,7 +137,6 @@ function Overview() {
     }));
   }
 
-  // Traffic volume by connection side.
   const initiatorBytes = filteredLogs.reduce(
     (sum, log) => sum + log.orig_ip_bytes,
     0,
@@ -160,7 +154,6 @@ function Overview() {
     { name: "Responder", bytes: responderBytes },
   ];
 
-  // Summary cards.
   const stats = [
     {
       title: "Total groups",

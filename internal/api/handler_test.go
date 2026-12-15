@@ -52,7 +52,8 @@ func TestGetLogs(t *testing.T) {
 
 	handler := NewHandler(repository)
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		context.Background(),
 		http.MethodGet,
 		"/api/v1/logs",
 		nil,
@@ -97,7 +98,8 @@ func TestGetLogsWithFromTimestamp(t *testing.T) {
 
 	rawTimestamp := "2026-12-15T08:12:14.125Z"
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		context.Background(),
 		http.MethodGet,
 		"/api/v1/logs?from_timestamp="+rawTimestamp,
 		nil,
@@ -115,7 +117,10 @@ func TestGetLogsWithFromTimestamp(t *testing.T) {
 		t.Fatal("expected from_timestamp to be passed to repository")
 	}
 
-	expectedTimestamp, _ := time.Parse(time.RFC3339Nano, rawTimestamp)
+	expectedTimestamp, err := time.Parse(time.RFC3339Nano, rawTimestamp)
+	if err != nil {
+		t.Fatalf("parse expected timestamp: %v", err)
+	}
 
 	if !repository.fromTimestamp.Equal(expectedTimestamp) {
 		t.Errorf("expected timestamp %v, got %v",
@@ -127,7 +132,8 @@ func TestGetLogsWithInvalidTimestamp(t *testing.T) {
 	repository := &fakeLogsRepository{}
 	handler := NewHandler(repository)
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		context.Background(),
 		http.MethodGet,
 		"/api/v1/logs?from_timestamp=invalid",
 		nil,
@@ -149,7 +155,8 @@ func TestGetLogsRepositoryError(t *testing.T) {
 
 	handler := NewHandler(repository)
 
-	request := httptest.NewRequest(
+	request := httptest.NewRequestWithContext(
+		context.Background(),
 		http.MethodGet,
 		"/api/v1/logs",
 		nil,

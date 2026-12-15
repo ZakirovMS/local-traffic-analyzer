@@ -23,17 +23,36 @@ func main() {
 	}
 }
 
-func run() error {
+func run() (runErr error) {
+	db, err := openClickHouse()
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		if err := db.Close(); err != nil {
+			runErr = errors.Join(
+				runErr,
+				fmt.Errorf("close ClickHouse connection: %w", err),
+			)
+		}
+	}()
+
+	server := newHTTPServer(db)
+
+	return serveHTTP(server)
+}
+
+func openClickHouse() (*sql.DB, error) {
 	clickhouseURL := os.Getenv("CLICKHOUSE_URL")
 	if clickhouseURL == "" {
-		return errors.New("CLICKHOUSE_URL is not set")
+		return nil, errors.New("CLICKHOUSE_URL is not set")
 	}
 
 	db, err := sql.Open("clickhouse", clickhouseURL)
 	if err != nil {
-		return fmt.Errorf("open ClickHouse connection: %w", err)
+		return nil, fmt.Errorf("open ClickHouse connection: %w", err)
 	}
-	defer db.Close()
 
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(5)
@@ -46,11 +65,24 @@ func run() error {
 	defer cancelPing()
 
 	if err := db.PingContext(pingCtx); err != nil {
-		return fmt.Errorf("connect to ClickHouse: %w", err)
+		connectionErr := fmt.Errorf("connect to ClickHouse: %w", err)
+
+		if closeErr := db.Close(); closeErr != nil {
+			return nil, errors.Join(
+				connectionErr,
+				fmt.Errorf("close ClickHouse connection: %w", closeErr),
+			)
+		}
+
+		return nil, connectionErr
 	}
 
 	slog.Info("Connected to ClickHouse")
 
+	return db, nil
+}
+
+func newHTTPServer(db *sql.DB) *http.Server {
 	repository := api.NewClickHouseLogsRepository(db)
 	handler := api.NewHandler(repository)
 
@@ -59,12 +91,14 @@ func run() error {
 		address = ":8080"
 	}
 
-	server := &http.Server{
+	return &http.Server{
 		Addr:              address,
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+}
 
+func serveHTTP(server *http.Server) error {
 	stopCtx, stop := signal.NotifyContext(
 		context.Background(),
 		os.Interrupt,
@@ -75,17 +109,23 @@ func run() error {
 	serverErrors := make(chan error, 1)
 
 	go func() {
-		slog.Info("Starting API server", "address", address)
+		slog.Info("Starting API server", "address", server.Addr)
 		serverErrors <- server.ListenAndServe()
 	}()
 
+	return waitForHTTPServer(stopCtx, server, serverErrors)
+}
+
+func waitForHTTPServer(
+	ctx context.Context,
+	server *http.Server,
+	serverErrors <-chan error,
+) error {
 	select {
 	case err := <-serverErrors:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("HTTP server: %w", err)
-		}
+		return wrapHTTPServerError(err)
 
-	case <-stopCtx.Done():
+	case <-ctx.Done():
 		slog.Info("Shutting down API server")
 
 		shutdownCtx, cancelShutdown := context.WithTimeout(
@@ -98,11 +138,14 @@ func run() error {
 			return fmt.Errorf("shutdown HTTP server: %w", err)
 		}
 
-		if err := <-serverErrors; err != nil &&
-			!errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("HTTP server: %w", err)
-		}
+		return wrapHTTPServerError(<-serverErrors)
+	}
+}
+
+func wrapHTTPServerError(err error) error {
+	if err == nil || errors.Is(err, http.ErrServerClosed) {
+		return nil
 	}
 
-	return nil
+	return fmt.Errorf("HTTP server: %w", err)
 }

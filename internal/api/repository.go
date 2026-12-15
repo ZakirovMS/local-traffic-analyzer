@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"time"
 )
 
@@ -21,22 +23,22 @@ func NewClickHouseLogsRepository(db *sql.DB) *ClickHouseLogsRepository {
 func (r *ClickHouseLogsRepository) GetLogs(
 	ctx context.Context,
 	fromTimestamp *time.Time,
-) ([]TrafficLog, error) {
+) (logs []TrafficLog, resultErr error) {
 	query := `
-        SELECT
-            id,
-            first_packet_timestamp,
-            last_packet_timestamp,
-            resp_port,
-            proto,
-            conn_state,
-            orig_pkts,
-            orig_ip_bytes,
-            resp_ip_bytes,
-            malicious_probability,
-            benign_probability
-        FROM lta.logs
-    `
+		SELECT
+			id,
+			first_packet_timestamp,
+			last_packet_timestamp,
+			resp_port,
+			proto,
+			conn_state,
+			orig_pkts,
+			orig_ip_bytes,
+			resp_ip_bytes,
+			malicious_probability,
+			benign_probability
+		FROM lta.logs
+	`
 
 	var args []any
 
@@ -49,16 +51,24 @@ func (r *ClickHouseLogsRepository) GetLogs(
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query traffic logs: %w", err)
 	}
-	defer rows.Close()
 
-	logs := make([]TrafficLog, 0)
+	defer func() {
+		if err := rows.Close(); err != nil {
+			resultErr = errors.Join(
+				resultErr,
+				fmt.Errorf("close traffic logs rows: %w", err),
+			)
+		}
+	}()
+
+	logs = make([]TrafficLog, 0)
 
 	for rows.Next() {
 		var log TrafficLog
 
-		err := rows.Scan(
+		if err := rows.Scan(
 			&log.ID,
 			&log.FirstPacketTimestamp,
 			&log.LastPacketTimestamp,
@@ -70,16 +80,15 @@ func (r *ClickHouseLogsRepository) GetLogs(
 			&log.RespIPBytes,
 			&log.MaliciousProbability,
 			&log.BenignProbability,
-		)
-		if err != nil {
-			return nil, err
+		); err != nil {
+			return nil, fmt.Errorf("scan traffic log: %w", err)
 		}
 
 		logs = append(logs, log)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("iterate traffic logs: %w", err)
 	}
 
 	return logs, nil

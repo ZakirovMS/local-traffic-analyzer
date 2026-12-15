@@ -19,9 +19,37 @@ import { useTrafficFilters } from "../../features/traffic-logs/useTrafficFilters
 
 const COLORS = ["#818cf8", "#2dd4bf"];
 
-function Overview() {
-  const { filteredLogs } = useTrafficFilters();
+function formatDateTime(timestamp: number) {
+  return new Date(timestamp).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
 
+function formatBytes(bytes: number) {
+  if (bytes >= 1_000_000_000) {
+    return `${(bytes / 1_000_000_000).toFixed(2)} GB`;
+  }
+
+  if (bytes >= 1_000_000) {
+    return `${(bytes / 1_000_000).toFixed(2)} MB`;
+  }
+
+  if (bytes >= 1_000) {
+    return `${(bytes / 1_000).toFixed(2)} KB`;
+  }
+
+  return `${bytes} B`;
+}
+
+function Overview() {
+  const { filteredLogs, filters } = useTrafficFilters();
+
+  // Summary statistics.
   const totalGroups = filteredLogs.length;
 
   const maliciousGroups = filteredLogs.filter(
@@ -36,6 +64,7 @@ function Overview() {
         totalGroups
       : 0;
 
+  // Protocol distribution.
   const protocols = ["TCP", "UDP"]
     .map((name) => ({
       name,
@@ -43,34 +72,95 @@ function Overview() {
     }))
     .filter((item) => item.value > 0);
 
-  const trendMap = new Map<string, number>();
+  // Prepare timestamps for the traffic chart.
+  const timestamps = filteredLogs
+    .map((log) => Date.parse(log.first_packet_timestamp))
+    .filter(Number.isFinite);
 
-  filteredLogs.forEach((log) => {
-    const hour = `${log.first_packet_timestamp.slice(0, 10)} ${log.first_packet_timestamp.slice(11, 13)}:00`;
+  let chartStart = 0;
+  let chartEnd = 1;
 
-    trendMap.set(hour, (trendMap.get(hour) ?? 0) + 1);
-  });
+  let trafficTrend: { timestamp: number; groups: number }[] = [];
 
-  const trafficTrend = Array.from(trendMap, ([time, groups]) => ({
-    time,
-    groups,
-  })).sort((a, b) => a.time.localeCompare(b.time));
+  if (timestamps.length > 0) {
+    const dataStart = Math.min(...timestamps);
+    const dataEnd = Math.max(...timestamps);
 
-  const originalBytes = filteredLogs.reduce(
+    const filterStart = filters.from
+      ? new Date(filters.from).getTime()
+      : dataStart;
+
+    const filterEnd = filters.to ? new Date(filters.to).getTime() : dataEnd;
+
+    chartStart = Number.isFinite(filterStart) ? filterStart : dataStart;
+    chartEnd = Number.isFinite(filterEnd) ? filterEnd : dataEnd;
+
+    // Avoid a zero-length time domain.
+    if (chartEnd <= chartStart) {
+      chartEnd = chartStart + 1000;
+    }
+
+    const range = chartEnd - chartStart;
+
+    const minute = 60 * 1000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+
+    // Select the bucket size based on the selected time range.
+    const bucketSize =
+      range <= 30 * minute
+        ? minute
+        : range <= 6 * hour
+          ? 5 * minute
+          : range <= day
+            ? 15 * minute
+            : range <= 7 * day
+              ? hour
+              : day;
+
+    const bucketCount = Math.max(1, Math.ceil(range / bucketSize));
+    const buckets = new Array<number>(bucketCount).fill(0);
+
+    filteredLogs.forEach((log) => {
+      const timestamp = Date.parse(log.first_packet_timestamp);
+
+      if (!Number.isFinite(timestamp)) {
+        return;
+      }
+
+      const bucketIndex = Math.min(
+        bucketCount - 1,
+        Math.max(0, Math.floor((timestamp - chartStart) / bucketSize)),
+      );
+
+      buckets[bucketIndex]++;
+    });
+
+    trafficTrend = buckets.map((groups, index) => ({
+      timestamp: Math.min(chartEnd, chartStart + index * bucketSize),
+      groups,
+    }));
+  }
+
+  // Traffic volume by connection side.
+  const initiatorBytes = filteredLogs.reduce(
     (sum, log) => sum + log.orig_ip_bytes,
     0,
   );
 
-  const responseBytes = filteredLogs.reduce(
+  const responderBytes = filteredLogs.reduce(
     (sum, log) => sum + log.resp_ip_bytes,
     0,
   );
 
+  const totalBytes = initiatorBytes + responderBytes;
+
   const byteVolumes = [
-    { name: "Original endpoint", bytes: originalBytes },
-    { name: "Responder", bytes: responseBytes },
+    { name: "Initiator", bytes: initiatorBytes },
+    { name: "Responder", bytes: responderBytes },
   ];
 
+  // Summary cards.
   const stats = [
     {
       title: "Total groups",
@@ -136,8 +226,8 @@ function Overview() {
         <article className="panel trend-panel">
           <div className="panel-header">
             <div>
-              <h3>Groups over time</h3>
-              <p>Groups by first packet timestamp</p>
+              <h3>Network traffic activity</h3>
+              <p>Number of traffic groups over time</p>
             </div>
           </div>
 
@@ -163,13 +253,21 @@ function Overview() {
                     strokeDasharray="4 4"
                     vertical={false}
                   />
+
                   <XAxis
-                    dataKey="time"
+                    dataKey="timestamp"
+                    type="number"
+                    scale="time"
+                    domain={[chartStart, chartEnd]}
+                    ticks={[chartStart, chartEnd]}
+                    allowDataOverflow
+                    tickFormatter={(value) => formatDateTime(Number(value))}
                     stroke="#758096"
                     tickLine={false}
                     axisLine={false}
                     tick={{ fontSize: 10 }}
                   />
+
                   <YAxis
                     allowDecimals={false}
                     stroke="#758096"
@@ -179,6 +277,8 @@ function Overview() {
                   />
 
                   <Tooltip
+                    cursor={false}
+                    labelFormatter={(value) => formatDateTime(Number(value))}
                     contentStyle={{
                       background: "#171e2b",
                       border: "1px solid #30394a",
@@ -229,6 +329,7 @@ function Overview() {
                   </Pie>
 
                   <Tooltip
+                    cursor={false}
                     contentStyle={{
                       background: "#171e2b",
                       border: "1px solid #30394a",
@@ -259,8 +360,8 @@ function Overview() {
         <article className="panel volume-panel">
           <div className="panel-header">
             <div>
-              <h3>Data volume</h3>
-              <p>Sum of bytes by endpoint role</p>
+              <h3>Traffic volume by connection side</h3>
+              <p>Total IP traffic: {formatBytes(totalBytes)}</p>
             </div>
           </div>
 
@@ -272,16 +373,19 @@ function Overview() {
                   strokeDasharray="4 4"
                   horizontal={false}
                 />
+
                 <XAxis
                   type="number"
+                  tickFormatter={(value) => formatBytes(Number(value))}
                   stroke="#758096"
                   tickLine={false}
                   axisLine={false}
                 />
+
                 <YAxis
                   type="category"
                   dataKey="name"
-                  width={130}
+                  width={85}
                   stroke="#a1aabc"
                   tickLine={false}
                   axisLine={false}
@@ -289,32 +393,56 @@ function Overview() {
                 />
 
                 <Tooltip
+                  cursor={false}
+                  formatter={(value) => [
+                    formatBytes(Number(value)),
+                    "IP traffic",
+                  ]}
                   contentStyle={{
                     background: "#171e2b",
                     border: "1px solid #30394a",
                     borderRadius: "8px",
+                    color: "#aeb9ca",
                   }}
+                  itemStyle={{ color: "#aeb9ca" }}
+                  labelStyle={{ color: "#aeb9ca" }}
                 />
 
                 <Bar
                   dataKey="bytes"
-                  name="Bytes"
-                  fill="#818cf8"
+                  name="IP traffic"
                   radius={[0, 5, 5, 0]}
                   barSize={24}
-                />
+                >
+                  {byteVolumes.map((item, index) => (
+                    <Cell key={item.name} fill={COLORS[index]} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
+
+          <div className="protocol-legend">
+            {byteVolumes.map((item, index) => {
+              const percentage =
+                totalBytes > 0 ? (item.bytes / totalBytes) * 100 : 0;
+
+              return (
+                <div className="legend-item" key={item.name}>
+                  <span
+                    className="legend-dot"
+                    style={{ background: COLORS[index] }}
+                  />
+                  <span>{item.name}</span>
+                  <strong>
+                    {formatBytes(item.bytes)} ({percentage.toFixed(1)}%)
+                  </strong>
+                </div>
+              );
+            })}
+          </div>
         </article>
       </section>
-
-      <div className="demo-notice">
-        <span className="status-dot" />
-        <span>
-          Mock data only. All displayed metrics use the global filters above.
-        </span>
-      </div>
     </div>
   );
 }

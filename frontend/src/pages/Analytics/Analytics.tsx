@@ -21,18 +21,6 @@ const COLORS = ["#818cf8", "#2dd4bf", "#fbbf24", "#fb8585", "#c084fc"];
 const formatNumber = (value: number) =>
   new Intl.NumberFormat("en-US").format(value);
 
-function formatBytes(bytes: number) {
-  if (bytes >= 1_000_000) {
-    return `${(bytes / 1_000_000).toFixed(2)} MB`;
-  }
-
-  if (bytes >= 1_000) {
-    return `${(bytes / 1_000).toFixed(2)} KB`;
-  }
-
-  return `${bytes} B`;
-}
-
 function formatDuration(seconds: number) {
   if (seconds >= 60) {
     return `${(seconds / 60).toFixed(1)} min`;
@@ -56,18 +44,6 @@ function Analytics() {
         totalGroups
       : 0;
 
-  const originalBytes = trafficLogs.reduce(
-    (sum, log) => sum + log.orig_ip_bytes,
-    0,
-  );
-
-  const responseBytes = trafficLogs.reduce(
-    (sum, log) => sum + log.resp_ip_bytes,
-    0,
-  );
-
-  const totalBytes = originalBytes + responseBytes;
-
   const averageDuration =
     totalGroups > 0
       ? trafficLogs.reduce((sum, log) => {
@@ -79,13 +55,13 @@ function Analytics() {
         }, 0) / totalGroups
       : 0;
 
-  // Protocol distribution
+  // Protocol distribution.
   const protocolData = ["TCP", "UDP"].map((protocol) => ({
     name: protocol,
     count: trafficLogs.filter((log) => log.proto === protocol).length,
   }));
 
-  // Connection state distribution
+  // Connection state distribution.
   const stateData = Array.from(
     new Set(trafficLogs.map((log) => log.conn_state)),
   )
@@ -95,7 +71,7 @@ function Analytics() {
     }))
     .sort((a, b) => b.count - a.count);
 
-  // Top response ports
+  // Top response ports.
   const portData = Array.from(new Set(trafficLogs.map((log) => log.resp_port)))
     .map((port) => ({
       name: String(port),
@@ -104,7 +80,7 @@ function Analytics() {
     .sort((a, b) => b.count - a.count)
     .slice(0, 5);
 
-  // Malicious probability distribution
+  // Malicious probability distribution.
   const probabilityData = [
     { name: "0–20%", count: 0 },
     { name: "20–40%", count: 0 },
@@ -120,12 +96,6 @@ function Analytics() {
 
     probabilityData[bucket].count += 1;
   });
-
-  // Bytes by endpoint role
-  const bytesData = [
-    { name: "Original endpoint", bytes: originalBytes },
-    { name: "Responder", bytes: responseBytes },
-  ];
 
   const stats = [
     {
@@ -165,11 +135,6 @@ function Analytics() {
           <span className="page-eyebrow">DATA INSIGHTS</span>
           <h1>Analytics</h1>
           <p>Explore traffic characteristics and classification statistics.</p>
-        </div>
-
-        <div className="period-selector">
-          <Activity size={16} />
-          <span>Mock dataset</span>
         </div>
       </div>
 
@@ -223,11 +188,14 @@ function Analytics() {
                 </Pie>
 
                 <Tooltip
+                  cursor={false}
                   contentStyle={{
                     background: "#171e2b",
                     border: "1px solid #30394a",
                     borderRadius: "8px",
+                    color: "#aeb9ca",
                   }}
+                  itemStyle={{ color: "#aeb9ca" }}
                 />
 
                 <Legend
@@ -281,11 +249,14 @@ function Analytics() {
                 />
 
                 <Tooltip
+                  cursor={false}
                   contentStyle={{
                     background: "#171e2b",
                     border: "1px solid #30394a",
                     borderRadius: "8px",
+                    color: "#aeb9ca",
                   }}
+                  itemStyle={{ color: "#aeb9ca" }}
                 />
 
                 <Bar
@@ -341,11 +312,14 @@ function Analytics() {
                 />
 
                 <Tooltip
+                  cursor={false}
                   contentStyle={{
                     background: "#171e2b",
                     border: "1px solid #30394a",
                     borderRadius: "8px",
+                    color: "#aeb9ca",
                   }}
+                  itemStyle={{ color: "#aeb9ca" }}
                 />
 
                 <Bar
@@ -398,11 +372,15 @@ function Analytics() {
                 />
 
                 <Tooltip
+                  cursor={false}
                   contentStyle={{
                     background: "#171e2b",
                     border: "1px solid #30394a",
                     borderRadius: "8px",
+                    color: "#aeb9ca",
                   }}
+                  itemStyle={{ color: "#aeb9ca" }}
+                  labelStyle={{ color: "#aeb9ca" }}
                 />
 
                 <Bar dataKey="count" name="Groups" radius={[5, 5, 0, 0]}>
@@ -414,92 +392,7 @@ function Analytics() {
             </ResponsiveContainer>
           </div>
         </article>
-
-        {/* Byte distribution */}
-        <article className="panel analytics-panel analytics-wide">
-          <div className="panel-header">
-            <div>
-              <h3>Bytes by endpoint role</h3>
-              <p>Sum of orig_ip_bytes and resp_ip_bytes across all groups</p>
-            </div>
-          </div>
-
-          <div className="analytics-bytes">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={bytesData}
-                margin={{ top: 15, right: 25, left: 5, bottom: 5 }}
-              >
-                <CartesianGrid
-                  stroke="#252d3b"
-                  strokeDasharray="4 4"
-                  vertical={false}
-                />
-
-                <XAxis
-                  dataKey="name"
-                  stroke="#758096"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-
-                <YAxis
-                  stroke="#758096"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-
-                <Tooltip
-                  contentStyle={{
-                    background: "#171e2b",
-                    border: "1px solid #30394a",
-                    borderRadius: "8px",
-                  }}
-                  formatter={(value) => [formatBytes(Number(value)), "Bytes"]}
-                />
-
-                <Bar
-                  dataKey="bytes"
-                  name="Bytes"
-                  radius={[5, 5, 0, 0]}
-                  barSize={65}
-                >
-                  {bytesData.map((item, index) => (
-                    <Cell key={item.name} fill={COLORS[index]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </article>
       </section>
-
-      <div className="analytics-summary">
-        <div>
-          <span className="summary-label">TOTAL BYTES</span>
-          <strong>{formatBytes(totalBytes)}</strong>
-        </div>
-
-        <div>
-          <span className="summary-label">ORIGINAL BYTES</span>
-          <strong>{formatBytes(originalBytes)}</strong>
-        </div>
-
-        <div>
-          <span className="summary-label">RESPONSE BYTES</span>
-          <strong>{formatBytes(responseBytes)}</strong>
-        </div>
-      </div>
-
-      <div className="demo-notice">
-        <span className="status-dot" />
-        <span>
-          All metrics are calculated from fictional mock records. Malicious
-          classification uses a 0.5 threshold.
-        </span>
-      </div>
     </div>
   );
 }

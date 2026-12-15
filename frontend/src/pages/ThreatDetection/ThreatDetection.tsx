@@ -17,10 +17,8 @@ import {
 } from "lucide-react";
 
 import { useTrafficFilters } from "../../features/traffic-logs/useTrafficFilters";
-
 import type { TrafficLog } from "../../features/traffic-logs/types";
 
-// Risk levels are frontend classifications, not ML model classes.
 type Severity = "critical" | "high" | "elevated" | "low";
 type SeverityFilter = "all" | Severity;
 type SortDirection = "asc" | "desc";
@@ -69,20 +67,16 @@ function getDuration(log: TrafficLog) {
 }
 
 function ThreatDetection() {
-  // Shared filters used across all dashboard pages.
   const { filteredLogs: sharedLogs, resetFilters: resetGlobalFilters } =
     useTrafficFilters();
 
-  // Local page state.
   const [threshold, setThreshold] = useState(DEFAULT_THRESHOLD);
   const [search, setSearch] = useState("");
   const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedLog, setSelectedLog] = useState<TrafficLog | null>(null);
 
-  // Close the details dialog with Escape.
   useEffect(() => {
     if (!selectedLog) return;
 
@@ -99,14 +93,12 @@ function ThreatDetection() {
     };
   }, [selectedLog]);
 
-  // Apply the detection threshold to globally filtered records.
   const detectedLogs = useMemo(
     () =>
       sharedLogs.filter((log) => log.malicious_probability >= threshold / 100),
     [sharedLogs, threshold],
   );
 
-  // Summary metrics.
   const criticalCount = detectedLogs.filter(
     (log) => getSeverity(log.malicious_probability) === "critical",
   ).length;
@@ -121,7 +113,6 @@ function ThreatDetection() {
         detectedLogs.length
       : 0;
 
-  // Local search and severity filter.
   const filteredLogs = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -140,7 +131,6 @@ function ThreatDetection() {
     });
   }, [detectedLogs, search, severity]);
 
-  // Sort by malicious probability.
   const sortedLogs = useMemo(
     () =>
       [...filteredLogs].sort((a, b) =>
@@ -151,9 +141,7 @@ function ThreatDetection() {
     [filteredLogs, sortDirection],
   );
 
-  // Pagination.
   const totalPages = Math.max(1, Math.ceil(sortedLogs.length / PAGE_SIZE));
-
   const displayedPage = Math.min(currentPage, totalPages);
 
   const paginatedLogs = sortedLogs.slice(
@@ -166,7 +154,6 @@ function ThreatDetection() {
 
   const lastItem = Math.min(displayedPage * PAGE_SIZE, sortedLogs.length);
 
-  // Statistic cards.
   const stats = [
     {
       title: "Detected groups",
@@ -198,13 +185,11 @@ function ThreatDetection() {
     },
   ];
 
-  // Reset local and global filters.
   function resetAllFilters() {
     setSearch("");
     setSeverity("all");
     setThreshold(DEFAULT_THRESHOLD);
     setCurrentPage(1);
-
     resetGlobalFilters();
   }
 
@@ -229,8 +214,6 @@ function ThreatDetection() {
 
   return (
     <div className="threat-page">
-      {/* Page heading */}
-
       <div className="page-heading">
         <div>
           <span className="page-eyebrow">SECURITY MONITORING</span>
@@ -239,14 +222,7 @@ function ThreatDetection() {
             Identify and investigate groups with high malicious probability.
           </p>
         </div>
-
-        <div className="threat-status">
-          <span className="status-dot" />
-          Mock dataset
-        </div>
       </div>
-
-      {/* Summary cards */}
 
       <section className="stats-grid">
         {stats.map((stat) => {
@@ -263,14 +239,11 @@ function ThreatDetection() {
               </div>
 
               <div className="stat-value">{stat.value}</div>
-
               <div className="stat-description">{stat.description}</div>
             </article>
           );
         })}
       </section>
-
-      {/* Detection threshold */}
 
       <section className="threshold-panel">
         <div className="threshold-header">
@@ -309,8 +282,6 @@ function ThreatDetection() {
           </div>
         </div>
       </section>
-
-      {/* Local filters */}
 
       <section className="threat-filters">
         <div className="threat-search">
@@ -351,8 +322,6 @@ function ThreatDetection() {
         </button>
       </section>
 
-      {/* Threat records table */}
-
       <section className="threat-table-panel">
         <div className="threat-table-header">
           <div>
@@ -376,11 +345,16 @@ function ThreatDetection() {
           </button>
         </div>
 
+        <div className="table-scroll-hint">
+          <span>Scroll horizontally to view all columns</span>
+          <span aria-hidden="true">→</span>
+        </div>
+
         <div className="threat-table-scroll">
           <table className="threat-table">
             <thead>
               <tr>
-                <th>First packet timestamp</th>
+                <th>First packet time</th>
                 <th>Response port</th>
                 <th>Protocol</th>
                 <th>Connection state</th>
@@ -467,13 +441,10 @@ function ThreatDetection() {
                   <td colSpan={10}>
                     <div className="threat-empty">
                       <ShieldCheck size={30} />
-
                       <strong>No detected groups found</strong>
-
                       <span>
                         Try lowering the threshold or changing the filters.
                       </span>
-
                       <button type="button" onClick={resetAllFilters}>
                         Reset filters
                       </button>
@@ -484,8 +455,6 @@ function ThreatDetection() {
             </tbody>
           </table>
         </div>
-
-        {/* Pagination */}
 
         <div className="threat-pagination">
           <span>
@@ -516,18 +485,6 @@ function ThreatDetection() {
         </div>
       </section>
 
-      {/* Demo notice */}
-
-      <div className="demo-notice">
-        <span className="status-dot" />
-        <span>
-          Mock data only. Risk levels are frontend labels based on malicious
-          probability, not additional ML classes.
-        </span>
-      </div>
-
-      {/* Details dialog */}
-
       {selectedLog && (
         <div
           className="threat-modal-backdrop"
@@ -544,9 +501,7 @@ function ThreatDetection() {
             <div className="threat-modal-header">
               <div>
                 <span className="page-eyebrow">GROUP INVESTIGATION</span>
-
                 <h2 id="threat-modal-title">Traffic group details</h2>
-
                 <p>Full record with classification probabilities.</p>
               </div>
 
@@ -575,7 +530,6 @@ function ThreatDetection() {
 
               <div>
                 <span className="modal-label">Malicious probability</span>
-
                 <strong className="modal-risk-value">
                   {formatProbability(selectedLog.malicious_probability)}
                 </strong>
@@ -583,7 +537,6 @@ function ThreatDetection() {
 
               <div>
                 <span className="modal-label">Benign probability</span>
-
                 <strong className="modal-benign-value">
                   {formatProbability(selectedLog.benign_probability)}
                 </strong>

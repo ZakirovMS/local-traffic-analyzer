@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState } from "react";
 
 import {
   ArrowDown,
@@ -8,211 +8,191 @@ import {
   ChevronRight,
   FilterX,
   Search,
-} from 'lucide-react'
+} from "lucide-react";
 
-import { useTrafficFilters } from '../../features/traffic-logs/useTrafficFilters'
+import { useTrafficFilters } from "../../features/traffic-logs/useTrafficFilters";
 
 import type {
   SortDirection,
   SortKey,
   TrafficLog,
-} from '../../features/traffic-logs/types'
+} from "../../features/traffic-logs/types";
 
-const columns: { key: SortKey; label: string }[] = [
-  { key: 'first_packet_timestamp', label: 'First packet timestamp' },
-  { key: 'last_packet_timestamp', label: 'Last packet timestamp' },
-  { key: 'resp_port', label: 'Response port' },
-  { key: 'proto', label: 'Protocol' },
-  { key: 'conn_state', label: 'Connection state' },
-  { key: 'orig_pkts', label: 'Original packets' },
-  { key: 'orig_ip_bytes', label: 'Original IP bytes' },
-  { key: 'resp_ip_bytes', label: 'Response IP bytes' },
-  { key: 'malicious_probability', label: 'Malicious probability' },
-  { key: 'benign_probability', label: 'Benign probability' },
-]
+const columns: {
+  key: SortKey;
+  label: string;
+  width: string;
+}[] = [
+  { key: "first_packet_timestamp", label: "First packet", width: "16%" },
+  { key: "last_packet_timestamp", label: "Last packet", width: "16%" },
+  { key: "resp_port", label: "Resp. port", width: "8%" },
+  { key: "proto", label: "Protocol", width: "8%" },
+  { key: "conn_state", label: "Connection state", width: "10%" },
+  { key: "orig_pkts", label: "Orig. packets", width: "8%" },
+  { key: "orig_ip_bytes", label: "Orig. IP bytes", width: "8%" },
+  { key: "resp_ip_bytes", label: "Resp. IP bytes", width: "8%" },
+  { key: "malicious_probability", label: "Malicious prob.", width: "10%" },
+  { key: "benign_probability", label: "Benign prob.", width: "8%" },
+];
 
-const numberFormatter = new Intl.NumberFormat('en-US')
+const numberFormatter = new Intl.NumberFormat("en-US");
 
-const DEFAULT_PAGE_SIZE = 8
+const DEFAULT_PAGE_SIZE = 8;
 
 function formatTimestamp(value: string) {
-  return value.replace('T', ' ').replace('Z', ' UTC')
+  return value.replace("T", " ").replace("Z", " UTC");
 }
 
 function formatCell(log: TrafficLog, key: SortKey): string {
-  const value = log[key]
+  const value = log[key];
 
   switch (key) {
-    case 'first_packet_timestamp':
-    case 'last_packet_timestamp':
-      return formatTimestamp(value as string)
+    case "first_packet_timestamp":
+    case "last_packet_timestamp":
+      return formatTimestamp(value as string);
 
-    case 'resp_port':
-    case 'orig_pkts':
-    case 'orig_ip_bytes':
-    case 'resp_ip_bytes':
-      return numberFormatter.format(value as number)
+    case "resp_port":
+    case "orig_pkts":
+    case "orig_ip_bytes":
+    case "resp_ip_bytes":
+      return numberFormatter.format(value as number);
 
-    case 'malicious_probability':
-    case 'benign_probability':
-      return `${((value as number) * 100).toFixed(1)}%`
+    case "malicious_probability":
+    case "benign_probability":
+      return `${((value as number) * 100).toFixed(1)}%`;
 
     default:
-      return String(value)
+      return String(value);
   }
 }
 
 function TrafficLogs() {
-  // Shared records and global filter reset.
-  const {
-    filteredLogs: sharedLogs,
-    resetFilters: resetGlobalFilters,
-  } = useTrafficFilters()
+  const { filteredLogs: sharedLogs, resetFilters: resetGlobalFilters } =
+    useTrafficFilters();
 
   // Local filters.
-  const [search, setSearch] = useState('')
-  const [minProbability, setMinProbability] = useState('')
-  const [maxProbability, setMaxProbability] = useState('')
+  const [search, setSearch] = useState("");
+  const [minProbability, setMinProbability] = useState("");
+  const [maxProbability, setMaxProbability] = useState("");
 
   // Sorting.
-  const [sortKey, setSortKey] = useState<SortKey>(
-    'first_packet_timestamp',
-  )
-
-  const [sortDirection, setSortDirection] =
-    useState<SortDirection>('desc')
+  const [sortKey, setSortKey] = useState<SortKey>("first_packet_timestamp");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 
   // Pagination.
-  const [currentPage, setCurrentPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-  // Apply local search and probability filters to globally filtered data.
+  // Apply local filters to globally filtered data.
   const filteredLogs = useMemo(() => {
-    const query = search.trim().toLowerCase()
+    const query = search.trim().toLowerCase();
 
-    const min =
-      minProbability === '' ? null : Number(minProbability) / 100
+    const min = minProbability === "" ? null : Number(minProbability) / 100;
 
-    const max =
-      maxProbability === '' ? null : Number(maxProbability) / 100
+    const max = maxProbability === "" ? null : Number(maxProbability) / 100;
 
-    // Invalid probability range.
     if (
       (min !== null && !Number.isFinite(min)) ||
       (max !== null && !Number.isFinite(max)) ||
       (min !== null && max !== null && min > max)
     ) {
-      return []
+      return [];
     }
 
     return sharedLogs.filter((log) => {
+      const searchableValues = [
+        ...Object.values(log),
+        formatTimestamp(log.first_packet_timestamp),
+        formatTimestamp(log.last_packet_timestamp),
+      ];
+
       const matchesSearch =
-        query === '' ||
-        Object.values(log).some((value) =>
+        query === "" ||
+        searchableValues.some((value) =>
           String(value).toLowerCase().includes(query),
-        )
+        );
 
       const matchesMinProbability =
-        min === null || log.malicious_probability >= min
+        min === null || log.malicious_probability >= min;
 
       const matchesMaxProbability =
-        max === null || log.malicious_probability <= max
+        max === null || log.malicious_probability <= max;
 
-      return (
-        matchesSearch &&
-        matchesMinProbability &&
-        matchesMaxProbability
-      )
-    })
-  }, [sharedLogs, search, minProbability, maxProbability])
+      return matchesSearch && matchesMinProbability && matchesMaxProbability;
+    });
+  }, [sharedLogs, search, minProbability, maxProbability]);
 
   // Sorting.
   const sortedLogs = useMemo(() => {
     return [...filteredLogs].sort((a, b) => {
-      const firstValue = a[sortKey]
-      const secondValue = b[sortKey]
+      const firstValue = a[sortKey];
+      const secondValue = b[sortKey];
 
-      let comparison: number
+      let comparison: number;
 
-      if (
-        typeof firstValue === 'number' &&
-        typeof secondValue === 'number'
-      ) {
-        comparison = firstValue - secondValue
+      if (typeof firstValue === "number" && typeof secondValue === "number") {
+        comparison = firstValue - secondValue;
       } else {
         comparison = String(firstValue).localeCompare(
           String(secondValue),
           undefined,
           { numeric: true },
-        )
+        );
       }
 
-      return sortDirection === 'asc' ? comparison : -comparison
-    })
-  }, [filteredLogs, sortKey, sortDirection])
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+  }, [filteredLogs, sortKey, sortDirection]);
 
   // Pagination.
-  const totalPages = Math.max(
-    1,
-    Math.ceil(sortedLogs.length / pageSize),
-  )
+  const totalPages = Math.max(1, Math.ceil(sortedLogs.length / pageSize));
 
-  const displayedPage = Math.min(currentPage, totalPages)
+  const displayedPage = Math.min(currentPage, totalPages);
 
   const paginatedLogs = sortedLogs.slice(
     (displayedPage - 1) * pageSize,
     displayedPage * pageSize,
-  )
+  );
 
   const firstItem =
-    sortedLogs.length === 0
-      ? 0
-      : (displayedPage - 1) * pageSize + 1
+    sortedLogs.length === 0 ? 0 : (displayedPage - 1) * pageSize + 1;
 
-  const lastItem = Math.min(
-    displayedPage * pageSize,
-    sortedLogs.length,
-  )
+  const lastItem = Math.min(displayedPage * pageSize, sortedLogs.length);
 
   // Sorting handler.
   function handleSort(key: SortKey) {
     if (sortKey === key) {
-      setSortDirection((previous) =>
-        previous === 'asc' ? 'desc' : 'asc',
-      )
+      setSortDirection((previous) => (previous === "asc" ? "desc" : "asc"));
     } else {
-      setSortKey(key)
+      setSortKey(key);
 
       setSortDirection(
-        key === 'first_packet_timestamp' ||
-          key === 'last_packet_timestamp'
-          ? 'desc'
-          : 'asc',
-      )
+        key === "first_packet_timestamp" || key === "last_packet_timestamp"
+          ? "desc"
+          : "asc",
+      );
     }
+
+    setCurrentPage(1);
   }
 
   // Reset local and global filters.
   function resetFilters() {
-    setSearch('')
-    setMinProbability('')
-    setMaxProbability('')
-    setCurrentPage(1)
+    setSearch("");
+    setMinProbability("");
+    setMaxProbability("");
+    setCurrentPage(1);
 
-    resetGlobalFilters()
+    resetGlobalFilters();
   }
 
   return (
     <div className="traffic-logs-page">
-      {/* Page heading */}
-
       <div className="page-heading">
         <div>
           <span className="page-eyebrow">NETWORK MONITORING</span>
           <h1>Traffic Logs</h1>
-          <p>
-            Browse and filter captured network traffic feature groups.
-          </p>
+          <p>Browse and filter captured network traffic feature groups.</p>
         </div>
 
         <div className="logs-total">
@@ -220,8 +200,6 @@ function TrafficLogs() {
           {sortedLogs.length} groups found
         </div>
       </div>
-
-      {/* Local filters */}
 
       <section className="logs-filters">
         <div className="logs-search">
@@ -232,8 +210,8 @@ function TrafficLogs() {
             placeholder="Search logs..."
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value)
-              setCurrentPage(1)
+              setSearch(event.target.value);
+              setCurrentPage(1);
             }}
           />
         </div>
@@ -250,8 +228,8 @@ function TrafficLogs() {
               placeholder="0"
               value={minProbability}
               onChange={(event) => {
-                setMinProbability(event.target.value)
-                setCurrentPage(1)
+                setMinProbability(event.target.value);
+                setCurrentPage(1);
               }}
             />
           </label>
@@ -267,8 +245,8 @@ function TrafficLogs() {
               placeholder="100"
               value={maxProbability}
               onChange={(event) => {
-                setMaxProbability(event.target.value)
-                setCurrentPage(1)
+                setMaxProbability(event.target.value);
+                setCurrentPage(1);
               }}
             />
           </label>
@@ -283,8 +261,6 @@ function TrafficLogs() {
           </button>
         </div>
       </section>
-
-      {/* Traffic records table */}
 
       <section className="logs-table-panel">
         <div className="logs-table-header">
@@ -302,8 +278,8 @@ function TrafficLogs() {
             <select
               value={pageSize}
               onChange={(event) => {
-                setPageSize(Number(event.target.value))
-                setCurrentPage(1)
+                setPageSize(Number(event.target.value));
+                setCurrentPage(1);
               }}
             >
               <option value={8}>8</option>
@@ -313,8 +289,19 @@ function TrafficLogs() {
           </label>
         </div>
 
+        <div className="table-scroll-hint">
+          <span>Scroll horizontally to view all columns</span>
+          <span aria-hidden="true">→</span>
+        </div>
+
         <div className="logs-table-scroll">
           <table className="logs-table">
+            <colgroup>
+              {columns.map((column) => (
+                <col key={column.key} style={{ width: column.width }} />
+              ))}
+            </colgroup>
+
             <thead>
               <tr>
                 {columns.map((column) => (
@@ -322,21 +309,22 @@ function TrafficLogs() {
                     key={column.key}
                     aria-sort={
                       sortKey === column.key
-                        ? sortDirection === 'asc'
-                          ? 'ascending'
-                          : 'descending'
-                        : 'none'
+                        ? sortDirection === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
                     }
                   >
                     <button
                       type="button"
                       className="sort-button"
                       onClick={() => handleSort(column.key)}
+                      title={column.label}
                     >
-                      {column.label}
+                      <span>{column.label}</span>
 
                       {sortKey === column.key ? (
-                        sortDirection === 'asc' ? (
+                        sortDirection === "asc" ? (
                           <ArrowUp size={14} />
                         ) : (
                           <ArrowDown size={14} />
@@ -356,9 +344,9 @@ function TrafficLogs() {
                   key={`${log.first_packet_timestamp}-${log.last_packet_timestamp}-${log.resp_port}`}
                 >
                   {columns.map((column) => {
-                    const value = log[column.key]
+                    const value = log[column.key];
 
-                    if (column.key === 'proto') {
+                    if (column.key === "proto") {
                       return (
                         <td key={column.key}>
                           <span
@@ -367,25 +355,23 @@ function TrafficLogs() {
                             {log.proto}
                           </span>
                         </td>
-                      )
+                      );
                     }
 
-                    if (column.key === 'conn_state') {
+                    if (column.key === "conn_state") {
                       return (
                         <td key={column.key}>
-                          <span className="state-badge">
-                            {log.conn_state}
-                          </span>
+                          <span className="state-badge">{log.conn_state}</span>
                         </td>
-                      )
+                      );
                     }
 
                     if (
-                      column.key === 'malicious_probability' ||
-                      column.key === 'benign_probability'
+                      column.key === "malicious_probability" ||
+                      column.key === "benign_probability"
                     ) {
                       const isMalicious =
-                        column.key === 'malicious_probability'
+                        column.key === "malicious_probability";
 
                       return (
                         <td key={column.key}>
@@ -393,30 +379,30 @@ function TrafficLogs() {
                             className={`probability-value ${
                               isMalicious
                                 ? log.malicious_probability >= 0.5
-                                  ? 'high-risk'
-                                  : 'low-risk'
-                                : 'benign-value'
+                                  ? "high-risk"
+                                  : "low-risk"
+                                : "benign-value"
                             }`}
                           >
                             {formatCell(log, column.key)}
                           </span>
                         </td>
-                      )
+                      );
                     }
 
                     return (
                       <td
                         key={column.key}
                         className={
-                          column.key.includes('timestamp')
-                            ? 'timestamp-cell'
-                            : ''
+                          column.key.includes("timestamp")
+                            ? "timestamp-cell"
+                            : ""
                         }
                         title={String(value)}
                       >
                         {formatCell(log, column.key)}
                       </td>
-                    )
+                    );
                   })}
                 </tr>
               ))}
@@ -429,14 +415,9 @@ function TrafficLogs() {
 
                       <strong>No records found</strong>
 
-                      <span>
-                        Try changing your search query or filters.
-                      </span>
+                      <span>Try changing your search query or filters.</span>
 
-                      <button
-                        type="button"
-                        onClick={resetFilters}
-                      >
+                      <button type="button" onClick={resetFilters}>
                         Clear filters
                       </button>
                     </div>
@@ -446,8 +427,6 @@ function TrafficLogs() {
             </tbody>
           </table>
         </div>
-
-        {/* Pagination */}
 
         <div className="logs-pagination">
           <span>
@@ -459,9 +438,7 @@ function TrafficLogs() {
               type="button"
               aria-label="Previous page"
               disabled={displayedPage <= 1}
-              onClick={() =>
-                setCurrentPage((page) => Math.max(1, page - 1))
-              }
+              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
             >
               <ChevronLeft size={17} />
             </button>
@@ -471,9 +448,7 @@ function TrafficLogs() {
               aria-label="Next page"
               disabled={displayedPage >= totalPages}
               onClick={() =>
-                setCurrentPage((page) =>
-                  Math.min(totalPages, page + 1),
-                )
+                setCurrentPage((page) => Math.min(totalPages, page + 1))
               }
             >
               <ChevronRight size={17} />
@@ -481,19 +456,8 @@ function TrafficLogs() {
           </div>
         </div>
       </section>
-
-      {/* Demo notice */}
-
-      <div className="demo-notice">
-        <span className="status-dot" />
-
-        <span>
-          Displaying fictional mock data. Probability filters use values
-          from 0 to 100%.
-        </span>
-      </div>
     </div>
-  )
+  );
 }
 
-export default TrafficLogs
+export default TrafficLogs;

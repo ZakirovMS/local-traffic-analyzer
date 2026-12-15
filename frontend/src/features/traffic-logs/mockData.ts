@@ -1,6 +1,6 @@
 import type { TrafficLog } from "./types";
 
-export const trafficLogs: TrafficLog[] = [
+const initialTrafficLogs: TrafficLog[] = [
   {
     first_packet_timestamp: "2026-12-15T08:12:14.125Z",
     last_packet_timestamp: "2026-12-15T08:12:19.842Z",
@@ -182,3 +182,93 @@ export const trafficLogs: TrafficLog[] = [
     benign_probability: 0.18,
   },
 ];
+
+function generateAdditionalTrafficLogs(): TrafficLog[] {
+  let seed = 20261215;
+
+  function random() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x1_0000_0000;
+  }
+
+  // Number of groups for each hour of the day.
+  const hourlyCounts = [
+    1, 1, 1, 1, 1, 2, 3, 5, 7, 9, 8, 7, 8, 10, 11, 9, 8, 7, 6, 5, 4, 3, 2, 1,
+  ];
+
+  const startTime = Date.parse("2026-12-12T00:00:00.000Z");
+  const hourMs = 60 * 60 * 1000;
+
+  const logs: TrafficLog[] = [];
+
+  for (let hourIndex = 0; hourIndex < 72; hourIndex++) {
+    const day = Math.floor(hourIndex / 24);
+    const hour = hourIndex % 24;
+
+    // Simulated increase in traffic activity.
+    const isTrafficSpike = day === 1 && hour >= 13 && hour <= 15;
+
+    const count = hourlyCounts[hour] + (isTrafficSpike ? 7 : 0);
+
+    for (let i = 0; i < count; i++) {
+      const proto = random() < 0.72 ? "TCP" : "UDP";
+
+      const ports =
+        proto === "TCP"
+          ? [80, 443, 22, 445, 3389, 8080, 23]
+          : [53, 123, 161, 500, 1900];
+
+      const respPort = ports[Math.floor(random() * ports.length)];
+
+      const firstTime =
+        startTime +
+        hourIndex * hourMs +
+        Math.floor(((i + random()) / count) * hourMs);
+
+      const duration = (1 + random() * 240) * 1000;
+
+      const origPkts = 1 + Math.floor(random() * 100);
+      const respPkts = 1 + Math.floor(random() * 120);
+
+      const risk = random();
+
+      let maliciousProbability: number;
+
+      if ((isTrafficSpike && risk < 0.45) || risk < 0.08) {
+        maliciousProbability = 0.72 + random() * 0.27;
+      } else if (risk < 0.3) {
+        maliciousProbability = 0.3 + random() * 0.3;
+      } else {
+        maliciousProbability = 0.01 + random() * 0.24;
+      }
+
+      maliciousProbability = Number(maliciousProbability.toFixed(2));
+
+      const connectionStates = ["SF", "SF", "SF", "S0", "REJ", "RSTO"];
+
+      logs.push({
+        first_packet_timestamp: new Date(firstTime).toISOString(),
+        last_packet_timestamp: new Date(firstTime + duration).toISOString(),
+        resp_port: respPort,
+        proto,
+        conn_state:
+          connectionStates[Math.floor(random() * connectionStates.length)],
+        orig_pkts: origPkts,
+        orig_ip_bytes: origPkts * (60 + Math.floor(random() * 500)),
+        resp_ip_bytes: respPkts * (60 + Math.floor(random() * 500)),
+        malicious_probability: maliciousProbability,
+        benign_probability: Number((1 - maliciousProbability).toFixed(2)),
+      });
+    }
+  }
+
+  return logs;
+}
+
+export const trafficLogs: TrafficLog[] = [
+  ...initialTrafficLogs,
+  ...generateAdditionalTrafficLogs(),
+].sort(
+  (a, b) =>
+    Date.parse(a.first_packet_timestamp) - Date.parse(b.first_packet_timestamp),
+);

@@ -2,7 +2,12 @@ module github.com/ZakirovMS/local-traffic-analyzer
 
 go 1.27.4
 
-require github.com/ClickHouse/clickhouse-go/v2 v2.50.0
+require (
+	github.com/ClickHouse/clickhouse-go/v2 v2.50.0
+	github.com/google/gopacket v1.1.19
+	google.golang.org/grpc v1.86.0
+	google.golang.org/protobuf v1.36.12
+)
 
 require (
 	github.com/ClickHouse/ch-go v0.74.0 // indirect
@@ -18,5 +23,8 @@ require (
 	github.com/shopspring/decimal v1.5.0 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
+	golang.org/x/net v0.61.0 // indirect
 	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/text v0.43.0 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459 // indirect
 )

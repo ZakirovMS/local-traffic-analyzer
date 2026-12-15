@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package lta.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ZakirovMS/local-traffic-analyzer/gen/proto/lta/v1;lta";
+
+message LtaLog {
+  uint64 resp_port = 1;
+  string proto = 2;
+  string conn_state = 3;
+  uint64 orig_pkts = 4;
+  uint64 orig_ip_bytes = 5;
+  uint64 resp_ip_bytes = 6;
+
+  google.protobuf.Timestamp first_packet_timestamp = 7;
+  google.protobuf.Timestamp last_packet_timestamp = 8;
+}
+
+message SendLtaLogsRequest {
+  repeated LtaLog lta_logs = 1;
+}
+
+message SendLtaLogsResponse {}
+
+service LtaService {
+  rpc SendLtaLogs(SendLtaLogsRequest) returns (SendLtaLogsResponse);
+}

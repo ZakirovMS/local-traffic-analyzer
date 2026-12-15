@@ -33,10 +33,9 @@ type GRPCConfig struct {
 }
 
 type ModelConfig struct {
-	ModelPath          string `json:"model_path"`
-	ONNXRuntimePath    string `json:"onnxruntime_lib_path"`
-	TokenizerPath      string `json:"tokenizer_path"`
-	TokenizerLowerCase bool   `json:"tokenizer_lower_case"`
+	ModelPath       string `json:"model_path"`
+	ONNXRuntimePath string `json:"onnxruntime_lib_path"`
+	TokenizerPath   string `json:"tokenizer_path"`
 }
 
 type ClickHouseConfig struct {

@@ -10,6 +10,7 @@ import (
 
 	lta "github.com/ZakirovMS/local-traffic-analyzer/gen/proto/lta/v1"
 	"github.com/ZakirovMS/local-traffic-analyzer/internal/config"
+	"github.com/ZakirovMS/local-traffic-analyzer/internal/service"
 	"github.com/ZakirovMS/local-traffic-analyzer/internal/sniffer"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -54,7 +55,7 @@ func main() {
 	}()
 
 	client := lta.NewLtaServiceClient(conn)
-	err = sniffer.Capture(ctx, device, cfg.Capture, sniffer.NewGRPCLogSender(client))
+	err = sniffer.Capture(ctx, device, cfg.Capture, service.NewLtaLogSender(client))
 	if err != nil {
 		log.Printf("%v", err)
 		exitCode = 1

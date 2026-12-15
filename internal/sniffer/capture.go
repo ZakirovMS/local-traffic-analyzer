@@ -30,12 +30,6 @@ func SelectInterface(requestedName, requestedType string) (string, error) {
 	return selectAutomaticInterface(devices, requestedType)
 }
 
-const (
-	BATCH_SIZE             int           = 512
-	MAX_BATCHER_QUEUE_SIZE int           = 1024
-	RETRY_INTERVAL         time.Duration = time.Duration(10) * time.Second
-)
-
 func Capture(
 	ctx context.Context,
 	device string,
@@ -59,7 +53,7 @@ func Capture(
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 
-	batcher := newGRPCBatcher(
+	batcher := newBatcher(
 		onLog,
 		BATCH_SIZE,
 		time.Duration(cfg.BatchSendIntervalSeconds)*time.Second,
@@ -241,7 +235,7 @@ func flushExpiredFlows(
 	now time.Time,
 	cfg config.CaptureConfig,
 	tracker *FlowTracker,
-	batcher *grpcBatcher,
+	batcher *Batcher,
 ) error {
 	expired := tracker.Expire(
 		now,
@@ -266,7 +260,7 @@ func flushExpiredFlows(
 
 func flushRemainingFlows(
 	tracker *FlowTracker,
-	batcher *grpcBatcher,
+	batcher *Batcher,
 ) error {
 	if err := batcher.Add(tracker.FlushAll()); err != nil {
 		return fmt.Errorf("flushRemainingFlows: enqueue remaining flows: %w", err)

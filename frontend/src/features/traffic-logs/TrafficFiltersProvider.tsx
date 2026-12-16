@@ -34,6 +34,7 @@ export function TrafficFiltersProvider({
       try {
         const response = await fetch("/api/v1/logs", {
           signal: controller.signal,
+          cache: "no-store",
         });
 
         if (!response.ok) {
@@ -47,6 +48,7 @@ export function TrafficFiltersProvider({
         }
 
         setLogs(data as TrafficLog[]);
+        setError(null);
       } catch (error) {
         if (controller.signal.aborted) return;
 
@@ -60,7 +62,14 @@ export function TrafficFiltersProvider({
 
     void loadLogs();
 
-    return () => controller.abort();
+    const intervalId = setInterval(() => {
+      void loadLogs();
+    }, 1000);
+
+    return () => {
+      clearInterval(intervalId);
+      controller.abort();
+    };
   }, []);
 
   const filteredLogs = useMemo(

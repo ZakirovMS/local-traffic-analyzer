@@ -30,7 +30,10 @@ type Engine struct {
 	session   *ort.AdvancedSession
 }
 
-func NewEngine(runtimeLibrary, modelPath, vocabPath string) (*Engine, error) {
+func NewEngine(
+	runtimeLibrary,
+	modelPath, vocabPath string,
+) (*Engine, error) {
 	ort.SetSharedLibraryPath(runtimeLibrary)
 	if err := ort.InitializeEnvironment(); err != nil {
 		return nil, fmt.Errorf("NewEngine: initialize ONNX Runtime: %w", err)
@@ -77,11 +80,12 @@ func NewEngine(runtimeLibrary, modelPath, vocabPath string) (*Engine, error) {
 	cleanupEnvironment = false
 
 	return &Engine{
-		tokenizer: tk,
-		input:     inputTensor,
-		output:    outputTensor,
-		session:   session,
-	}, nil
+			tokenizer: tk,
+			input:     inputTensor,
+			output:    outputTensor,
+			session:   session,
+		},
+		nil
 }
 
 func (e *Engine) Close() {
@@ -102,7 +106,8 @@ func (e *Engine) Predict(logs []ltalog.LtaLog) ([]Prediction, error) {
 		return nil, nil
 	}
 	if len(logs) > MODEL_BATCH_SIZE {
-		return nil, fmt.Errorf("Predict: received %d records; maximum is %d", len(logs), MODEL_BATCH_SIZE)
+		return nil,
+			fmt.Errorf("Predict: received %d records; maximum is %d", len(logs), MODEL_BATCH_SIZE)
 	}
 
 	e.mu.Lock()
@@ -128,7 +133,12 @@ func (e *Engine) Predict(logs []ltalog.LtaLog) ([]Prediction, error) {
 
 	logits := e.output.GetData()
 	if len(logits) != MODEL_BATCH_SIZE*2 {
-		return nil, fmt.Errorf("Predict: unexpected ONNX output length %d; expected %d", len(logits), MODEL_BATCH_SIZE*2)
+		return nil,
+			fmt.Errorf(
+				"Predict: unexpected ONNX output length %d; expected %d",
+				len(logits),
+				MODEL_BATCH_SIZE*2,
+			)
 	}
 
 	predictions := make([]Prediction, len(logs))
@@ -138,10 +148,7 @@ func (e *Engine) Predict(logs []ltalog.LtaLog) ([]Prediction, error) {
 			return nil, fmt.Errorf("Predict: invalid logits for row %d: %w", i, err)
 		}
 
-		predictions[i] = Prediction{
-			MaliciousProbability: malicious,
-			BenignProbability:    benign,
-		}
+		predictions[i] = Prediction{MaliciousProbability: malicious, BenignProbability: benign}
 	}
 
 	return predictions, nil

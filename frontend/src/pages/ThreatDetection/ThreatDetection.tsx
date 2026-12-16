@@ -110,7 +110,7 @@ function ThreatDetection() {
   const averageProbability =
     detectedLogs.length > 0
       ? detectedLogs.reduce((sum, log) => sum + log.malicious_probability, 0) /
-        detectedLogs.length
+      detectedLogs.length
       : 0;
 
   const filteredLogs = useMemo(() => {
@@ -384,7 +384,10 @@ function ThreatDetection() {
                       {formatTimestamp(log.first_packet_timestamp)}
                     </td>
 
-                    <td>{formatNumber(log.resp_port)}</td>
+                    <td>
+                      {new Intl.NumberFormat('en-US', { useGrouping: false })
+                        .format(log.resp_port as number)}
+                    </td>
 
                     <td>
                       <span

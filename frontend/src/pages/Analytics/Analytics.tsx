@@ -41,23 +41,23 @@ function Analytics() {
   const averageMaliciousProbability =
     totalGroups > 0
       ? trafficLogs.reduce((sum, log) => sum + log.malicious_probability, 0) /
-        totalGroups
+      totalGroups
       : 0;
 
   const averageDuration =
     totalGroups > 0
       ? trafficLogs.reduce((sum, log) => {
-          const duration =
-            Date.parse(log.last_packet_timestamp) -
-            Date.parse(log.first_packet_timestamp);
+        const duration =
+          Date.parse(log.last_packet_timestamp) -
+          Date.parse(log.first_packet_timestamp);
 
-          return sum + Math.max(0, duration / 1000);
-        }, 0) / totalGroups
+        return sum + Math.max(0, duration / 1000);
+      }, 0) / totalGroups
       : 0;
 
   const protocolData = ["TCP", "UDP"].map((protocol) => ({
     name: protocol,
-    count: trafficLogs.filter((log) => log.proto === protocol).length,
+    count: trafficLogs.filter((log) => log.proto.toUpperCase() === protocol).length,
   }));
 
   const stateData = Array.from(

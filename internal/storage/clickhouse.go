@@ -23,7 +23,6 @@ func NewClickHouseConn(ctx context.Context, dsn string) (*driver.Conn, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open ClickHouse: %w", err)
 	}
-
 	if err := conn.Ping(ctx); err != nil {
 		_ = conn.Close()
 		return nil, fmt.Errorf("ping ClickHouse: %w", err)
@@ -45,7 +44,6 @@ func Insert(
 			len(predictions),
 		)
 	}
-
 	if len(logs) == 0 {
 		return nil
 	}
@@ -75,7 +73,6 @@ func Insert(
 
 	for i, item := range logs {
 		prediction := predictions[i]
-
 		if err := batch.Append(
 			item.FirstPacketTimestamp.UTC(),
 			item.LastPacketTimestamp.UTC(),

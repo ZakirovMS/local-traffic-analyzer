@@ -23,19 +23,17 @@ const columns: {
   label: string;
   width: string;
 }[] = [
-  { key: "first_packet_timestamp", label: "First packet", width: "16%" },
-  { key: "last_packet_timestamp", label: "Last packet", width: "16%" },
-  { key: "resp_port", label: "Resp. port", width: "8%" },
-  { key: "proto", label: "Protocol", width: "8%" },
-  { key: "conn_state", label: "Connection state", width: "10%" },
-  { key: "orig_pkts", label: "Orig. packets", width: "8%" },
-  { key: "orig_ip_bytes", label: "Orig. IP bytes", width: "8%" },
-  { key: "resp_ip_bytes", label: "Resp. IP bytes", width: "8%" },
-  { key: "malicious_probability", label: "Malicious prob.", width: "10%" },
-  { key: "benign_probability", label: "Benign prob.", width: "8%" },
-];
-
-const numberFormatter = new Intl.NumberFormat("en-US");
+    { key: "first_packet_timestamp", label: "First packet", width: "16%" },
+    { key: "last_packet_timestamp", label: "Last packet", width: "16%" },
+    { key: "resp_port", label: "Resp. port", width: "8%" },
+    { key: "proto", label: "Protocol", width: "8%" },
+    { key: "conn_state", label: "Connection state", width: "10%" },
+    { key: "orig_pkts", label: "Orig. packets", width: "8%" },
+    { key: "orig_ip_bytes", label: "Orig. IP bytes", width: "8%" },
+    { key: "resp_ip_bytes", label: "Resp. IP bytes", width: "8%" },
+    { key: "malicious_probability", label: "Malicious prob.", width: "10%" },
+    { key: "benign_probability", label: "Benign prob.", width: "8%" },
+  ];
 
 const DEFAULT_PAGE_SIZE = 8;
 
@@ -52,10 +50,11 @@ function formatCell(log: TrafficLog, key: SortKey): string {
       return formatTimestamp(value as string);
 
     case "resp_port":
+      return new Intl.NumberFormat('en-US', { useGrouping: false }).format(value as number)
     case "orig_pkts":
     case "orig_ip_bytes":
     case "resp_ip_bytes":
-      return numberFormatter.format(value as number);
+      return new Intl.NumberFormat("en-US").format(value as number);
 
     case "malicious_probability":
     case "benign_probability":
@@ -368,13 +367,12 @@ function TrafficLogs() {
                       return (
                         <td key={column.key}>
                           <span
-                            className={`probability-value ${
-                              isMalicious
-                                ? log.malicious_probability >= 0.5
-                                  ? "high-risk"
-                                  : "low-risk"
-                                : "benign-value"
-                            }`}
+                            className={`probability-value ${isMalicious
+                              ? log.malicious_probability >= 0.5
+                                ? "high-risk"
+                                : "low-risk"
+                              : "benign-value"
+                              }`}
                           >
                             {formatCell(log, column.key)}
                           </span>

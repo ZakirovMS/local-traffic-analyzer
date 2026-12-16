@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -25,44 +26,44 @@ func NewLtaServer(engine *model.Engine, dbConn *driver.Conn) *LtaServer {
 	return &LtaServer{engine: engine, dbConn: dbConn}
 }
 
-func (s *LtaServer) SendLtaLogs(ctx context.Context, request *lta.SendLtaLogsRequest) (*lta.SendLtaLogsResponse, error) {
+func (s *LtaServer) SendLtaLogs(
+	ctx context.Context,
+	request *lta.SendLtaLogsRequest,
+) (*lta.SendLtaLogsResponse, error) {
 	if request == nil || len(request.GetLtaLogs()) == 0 {
-		return nil, status.Error(codes.InvalidArgument, "empty lta logs")
+		return nil,
+			fmt.Errorf("%w", status.Error(
+				codes.InvalidArgument,
+				"lta_logs must contain at least one row",
+			))
 	}
-
 	if len(request.GetLtaLogs()) > model.MODEL_BATCH_SIZE {
-		return nil, status.Errorf(codes.InvalidArgument, "batch size exceeds limit: %d", model.MODEL_BATCH_SIZE)
+		return nil,
+			status.Errorf(
+				codes.InvalidArgument,
+				"at most %d logs can be sent in one request",
+				model.MODEL_BATCH_SIZE,
+			)
 	}
 
 	logs := make([]ltalog.LtaLog, 0, len(request.GetLtaLogs()))
-
 	for i, item := range request.GetLtaLogs() {
-		log, err := convertLog(item)
+		parsed, err := convertLog(item)
 		if err != nil {
 			return nil, status.Errorf(codes.InvalidArgument, "lta_logs[%d]: %v", i, err)
 		}
 
-		logs = append(logs, log)
-	}
-
-	if err := ctx.Err(); err != nil {
-		return nil, status.FromContextError(err).Err()
+		logs = append(logs, parsed)
 	}
 
 	predictions, err := s.engine.Predict(logs)
 	if err != nil {
-		return nil, status.Errorf(codes.Internal, "model prediction failed: %v", err)
+		return nil, status.Errorf(codes.Internal, "inference failed: %v", err)
 	}
-
 	if err := ctx.Err(); err != nil {
-		return nil, status.FromContextError(err).Err()
+		return nil, fmt.Errorf("%w", status.FromContextError(err).Err())
 	}
-
 	if err := storage.Insert(ctx, s.dbConn, logs, predictions); err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, status.FromContextError(ctxErr).Err()
-		}
-
 		return nil, status.Errorf(codes.Unavailable, "ClickHouse insert failed: %v", err)
 	}
 
@@ -71,59 +72,64 @@ func (s *LtaServer) SendLtaLogs(ctx context.Context, request *lta.SendLtaLogsReq
 
 func convertLog(item *lta.LtaLog) (ltalog.LtaLog, error) {
 	if item == nil {
-		return ltalog.LtaLog{}, fmt.Errorf("log is nil")
+		return ltalog.LtaLog{}, errors.New("convertLog: log is null")
 	}
-
-	if item.GetRespPort() > 65535 {
-		return ltalog.LtaLog{}, fmt.Errorf("invalid response port: %d", item.GetRespPort())
+	if item.RespPort > 65535 {
+		return ltalog.LtaLog{},
+			fmt.Errorf("convertLog: resp_port %d is outside TCP/UDP port range", item.RespPort)
 	}
-
-	proto := strings.ToLower(strings.TrimSpace(item.GetProto()))
+	proto := strings.ToLower(item.Proto)
 	if proto != "tcp" && proto != "udp" {
-		return ltalog.LtaLog{}, fmt.Errorf("unsupported protocol: %s", proto)
+		return ltalog.LtaLog{},
+			fmt.Errorf("convertLog: unsupported proto %q", item.Proto)
 	}
 
-	connState := strings.TrimSpace(item.GetConnState())
-	if connState == "" {
-		return ltalog.LtaLog{}, fmt.Errorf("connection state is empty")
-	}
-
-	firstTimestamp, lastTimestamp, err := convertTimestamps(item)
+	first, last, err := convertTimestamps(item)
 	if err != nil {
-		return ltalog.LtaLog{}, err
+		return ltalog.LtaLog{}, fmt.Errorf("convertLog: %w", err)
+	}
+
+	if item.ConnState == "" {
+		return ltalog.LtaLog{}, errors.New("convertLog: conn_state is empty")
 	}
 
 	return ltalog.LtaLog{
-		RespPort:             item.GetRespPort(),
+		RespPort:             item.RespPort,
 		Proto:                proto,
-		ConnState:            connState,
-		OrigPkts:             item.GetOrigPkts(),
-		OrigIPBytes:          item.GetOrigIpBytes(),
-		RespIPBytes:          item.GetRespIpBytes(),
-		FirstPacketTimestamp: firstTimestamp,
-		LastPacketTimestamp:  lastTimestamp,
+		ConnState:            item.ConnState,
+		OrigPkts:             item.OrigPkts,
+		OrigIPBytes:          item.OrigIpBytes,
+		RespIPBytes:          item.RespIpBytes,
+		FirstPacketTimestamp: first,
+		LastPacketTimestamp:  last,
 	}, nil
 }
 
 func convertTimestamps(item *lta.LtaLog) (time.Time, time.Time, error) {
 	if item.FirstPacketTimestamp == nil || item.LastPacketTimestamp == nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("packet timestamps are required")
+		return time.Time{}, time.Time{},
+			errors.New("convertTimestamps: packet timestamps are required")
 	}
 
 	if err := item.FirstPacketTimestamp.CheckValid(); err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("invalid first packet timestamp: %w", err)
+		return time.Time{}, time.Time{},
+			fmt.Errorf("convertTimestamps: invalid first_packet_timestamp: %w", err)
 	}
 
 	if err := item.LastPacketTimestamp.CheckValid(); err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("invalid last packet timestamp: %w", err)
+		return time.Time{}, time.Time{},
+			fmt.Errorf("convertTimestamps: invalid last_packet_timestamp: %w", err)
 	}
 
-	firstTimestamp := item.FirstPacketTimestamp.AsTime().UTC()
-	lastTimestamp := item.LastPacketTimestamp.AsTime().UTC()
+	first := item.FirstPacketTimestamp.AsTime().UTC()
+	last := item.LastPacketTimestamp.AsTime().UTC()
 
-	if firstTimestamp.After(lastTimestamp) {
-		return time.Time{}, time.Time{}, fmt.Errorf("first packet timestamp is after last packet timestamp")
+	if first.After(last) {
+		return time.Time{}, time.Time{},
+			errors.New("convertTimestamps: first packet timestamp is after last packet timestamp")
 	}
 
-	return firstTimestamp, lastTimestamp, nil
+	return first, last, nil
 }
+
+var _ lta.LtaServiceServer = (*LtaServer)(nil)

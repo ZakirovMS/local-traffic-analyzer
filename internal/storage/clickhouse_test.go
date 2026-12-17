@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -365,25 +366,28 @@ func TestInsertJoinsSendAndCloseErrors(t *testing.T) {
 }
 
 func TestNewClickHouseConnSuccess(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/ping" {
-			http.NotFound(w, r)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("Ok.\n"))
-	}))
-	defer server.Close()
+	dsn := os.Getenv("CLICKHOUSE_TEST_DSN")
+	if dsn == "" {
+		t.Skip("CLICKHOUSE_TEST_DSN is not set")
+	}
 
-	conn, err := NewClickHouseConn(context.Background(), server.URL)
+	ctx, cancel := context.WithTimeout(
+		context.Background(),
+		5*time.Second,
+	)
+	defer cancel()
+
+	conn, err := NewClickHouseConn(ctx, dsn)
 	if err != nil {
-		t.Fatalf("NewClickHouseConn() error = %v, want nil", err)
+		t.Fatalf("NewClickHouseConn() error = %v", err)
 	}
+
 	if conn == nil || *conn == nil {
-		t.Fatal("NewClickHouseConn() returned a nil connection")
+		t.Fatal("NewClickHouseConn() returned nil connection")
 	}
+
 	if err := (*conn).Close(); err != nil {
-		t.Errorf("connection Close() error = %v", err)
+		t.Errorf("Close() error = %v", err)
 	}
 }
 

@@ -4,6 +4,7 @@ go 1.27.4
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.50.0
+	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/google/gopacket v1.1.19
 	github.com/sugarme/tokenizer v0.3.0
 	github.com/yalue/onnxruntime_go v1.38.0

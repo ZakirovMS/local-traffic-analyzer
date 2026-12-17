@@ -42,9 +42,6 @@ func newMockLogsRepository(t *testing.T) (*ClickHouseLogsRepository, sqlmock.Sql
 		if err := mock.ExpectationsWereMet(); err != nil {
 			t.Errorf("unmet SQL expectations: %v", err)
 		}
-		if err := db.Close(); err != nil {
-			t.Errorf("close mock database: %v", err)
-		}
 	})
 
 	return NewClickHouseLogsRepository(db), mock

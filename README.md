@@ -282,6 +282,8 @@ sequenceDiagram
 
 **Зависимости:** Git, Docker Engine, Docker Compose V2.
 
+! Для работы необходимо поместить модель формата .onnx в папку model
+
 **Получение проекта:**
 
 ```bash

@@ -1,0 +1,28 @@
+{
+  "http": {
+    "listen_address": ":8080"
+  },
+  "capture": {
+    "interface_name": "",
+    "interface_type": "ethernet",
+    "snaplen": 65535,
+    "promiscuous": true,
+    "packet_timeout_ms": 500,
+    "flow_idle_timeout_seconds": 10,
+    "flow_max_age_seconds": 60,
+    "batch_send_interval_seconds": 10
+  },
+  "grpc": {
+    "listen_address": ":50051",
+    "server_address": "127.0.0.1:50051"
+  },
+  "model": {
+    "model_path": "/app/model/ONNX-model-Network-Logs-Classification.onnx",
+    "onnxruntime_lib_path": "/usr/local/lib/libonnxruntime.so",
+    "tokenizer_path": "/app/model/tokenizer.json",
+    "tokenizer_lower_case": true
+  },
+  "clickhouse": {
+    "url": "clickhouse://lta:lta_dev_password@clickhouse:9000/lta?dial_timeout=10s&read_timeout=20s"
+  }
+}

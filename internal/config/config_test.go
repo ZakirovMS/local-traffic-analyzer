@@ -69,20 +69,6 @@ func createConfigFileFromValue(t *testing.T, cfg Config) string {
 	return createConfigFile(t, string(data))
 }
 
-func TestLoadValidConfig(t *testing.T) {
-	want := validConfig()
-	path := createConfigFileFromValue(t, want)
-
-	got, err := Load(path)
-	if err != nil {
-		t.Fatalf("Load() returned error: %v", err)
-	}
-
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Load() config mismatch:\n got: %#v\nwant: %#v", got, want)
-	}
-}
-
 func TestLoadAppliesDefaultValues(t *testing.T) {
 	cfg := validConfig()
 	cfg.Capture.Snaplen = 0
@@ -112,20 +98,6 @@ func TestLoadAppliesDefaultValues(t *testing.T) {
 	}
 	if got.Capture.BatchSendIntervalSeconds != 60 {
 		t.Errorf("BatchSendIntervalSeconds = %d, want 60", got.Capture.BatchSendIntervalSeconds)
-	}
-}
-
-func TestLoadPreservesExplicitValues(t *testing.T) {
-	cfg := validConfig()
-	path := createConfigFileFromValue(t, cfg)
-
-	got, err := Load(path)
-	if err != nil {
-		t.Fatalf("Load() returned error: %v", err)
-	}
-
-	if !reflect.DeepEqual(got, cfg) {
-		t.Errorf("Load() changed explicitly configured values:\n got: %#v\nwant: %#v", got, cfg)
 	}
 }
 

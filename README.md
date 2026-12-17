@@ -111,8 +111,8 @@ C4Container
     Rel(Sniffer, analyzer, "LtaLog batch", "gRPC")
     Rel(analyzer, ch, "INSERT logs + predictions", "ClickHouse Native protocol")
     Rel(api, ch, "SELECT logs and aggregates", "ClickHouse Native protocol")
-    Rel(web, api, "Запросы и фильтры", "HTTPS / JSON")
-    Rel(analyst, web, "Использует", "HTTPS")
+    Rel(web, api, "Запросы и фильтры", "HTTP / JSON")
+    Rel(analyst, web, "Использует", "HTTP")
 ```
 
 ### 3.7. Контракты API

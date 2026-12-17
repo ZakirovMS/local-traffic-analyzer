@@ -60,13 +60,13 @@ function Overview() {
   const averageProbability =
     totalGroups > 0
       ? filteredLogs.reduce((sum, log) => sum + log.malicious_probability, 0) /
-        totalGroups
+      totalGroups
       : 0;
 
   const protocols = ["TCP", "UDP"]
     .map((name) => ({
       name,
-      value: filteredLogs.filter((log) => log.proto === name).length,
+      value: filteredLogs.filter((log) => log.proto.toUpperCase() === name).length,
     }))
     .filter((item) => item.value > 0);
 

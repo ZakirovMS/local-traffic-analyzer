@@ -34,3 +34,10 @@ README.md
 CONTRIBUTING.md
 cmd/README.md
 frontend/README.md
+
+**/node_modules
+**/dist
+**/coverage
+**/.vite
+model/
+onnxruntime/

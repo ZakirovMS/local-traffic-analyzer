@@ -82,5 +82,4 @@ COPY --from=builder /opt/onnxruntime/lib/ /usr/local/lib/
 RUN ldconfig
 
 USER appuser
-
 CMD ["./main"]

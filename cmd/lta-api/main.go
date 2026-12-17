@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	_ "github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ZakirovMS/local-traffic-analyzer/internal/api"
+	"github.com/ZakirovMS/local-traffic-analyzer/internal/config"
 )
 
 func main() {
@@ -44,12 +46,15 @@ func run() (runErr error) {
 }
 
 func openClickHouse() (*sql.DB, error) {
-	clickhouseURL := os.Getenv("CLICKHOUSE_URL")
-	if clickhouseURL == "" {
-		return nil, errors.New("CLICKHOUSE_URL is not set")
+	configPath := flag.String("config", "config.json", "path to config.json")
+	flag.Parse()
+
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		return nil, fmt.Errorf("load config: %w", err)
 	}
 
-	db, err := sql.Open("clickhouse", clickhouseURL)
+	db, err := sql.Open("clickhouse", cfg.ClickHouse.URL)
 	if err != nil {
 		return nil, fmt.Errorf("open ClickHouse connection: %w", err)
 	}

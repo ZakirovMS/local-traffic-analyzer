@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -14,17 +15,26 @@ import (
 
 	_ "github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ZakirovMS/local-traffic-analyzer/internal/api"
+	"github.com/ZakirovMS/local-traffic-analyzer/internal/config"
 )
 
 func main() {
-	if err := run(); err != nil {
+	configPath := flag.String("config", "config.json", "path to config.json")
+	flag.Parse()
+
+	if err := run(*configPath); err != nil {
 		slog.Error("API server stopped", "error", err)
 		os.Exit(1)
 	}
 }
 
-func run() (runErr error) {
-	db, err := openClickHouse()
+func run(configPath string) (runErr error) {
+	cfg, err := config.LoadAPI(configPath)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+
+	db, err := openClickHouse(cfg.ClickHouse.URL)
 	if err != nil {
 		return err
 	}
@@ -38,17 +48,12 @@ func run() (runErr error) {
 		}
 	}()
 
-	server := newHTTPServer(db)
+	server := newHTTPServer(db, cfg.HTTP.ListenAddress)
 
 	return serveHTTP(server)
 }
 
-func openClickHouse() (*sql.DB, error) {
-	clickhouseURL := os.Getenv("CLICKHOUSE_URL")
-	if clickhouseURL == "" {
-		return nil, errors.New("CLICKHOUSE_URL is not set")
-	}
-
+func openClickHouse(clickhouseURL string) (*sql.DB, error) {
 	db, err := sql.Open("clickhouse", clickhouseURL)
 	if err != nil {
 		return nil, fmt.Errorf("open ClickHouse connection: %w", err)
@@ -82,14 +87,9 @@ func openClickHouse() (*sql.DB, error) {
 	return db, nil
 }
 
-func newHTTPServer(db *sql.DB) *http.Server {
+func newHTTPServer(db *sql.DB, address string) *http.Server {
 	repository := api.NewClickHouseLogsRepository(db)
 	handler := api.NewHandler(repository)
-
-	address := os.Getenv("HTTP_ADDR")
-	if address == "" {
-		address = ":8080"
-	}
 
 	return &http.Server{
 		Addr:              address,
@@ -135,7 +135,7 @@ func waitForHTTPServer(
 		defer cancelShutdown()
 
 		if err := server.Shutdown(shutdownCtx); err != nil {
-			return fmt.Errorf("shutdown HTTP server: %w", err)
+			return fmt.Errorf("shutdown API server: %w", err)
 		}
 
 		return wrapHTTPServerError(<-serverErrors)

@@ -23,8 +23,8 @@ func validConfig() Config {
 			BatchSendIntervalSeconds: 15,
 		},
 		GRPC: GRPCConfig{
-			ListenAddress: "127.0.0.1:50051",
-			ServerAddress: "127.0.0.1:50052",
+			ListenAddress: ":50051",
+			ServerAddress: "127.0.0.1:50051",
 		},
 		Model: ModelConfig{
 			ModelPath:       "models/model.onnx",
@@ -32,13 +32,11 @@ func validConfig() Config {
 			TokenizerPath:   "models/tokenizer.json",
 		},
 		ClickHouse: ClickHouseConfig{
-			URL: "http://localhost:8123",
+			URL: "clickhouse://default@localhost:8123",
 		},
 	}
 }
 
-// createConfigFile creates a config file under the package working directory.
-// Load intentionally rejects files located outside the current directory.
 func createConfigFile(t *testing.T, content string) string {
 	t.Helper()
 

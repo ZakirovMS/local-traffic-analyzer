@@ -365,7 +365,7 @@ func TestInsertJoinsSendAndCloseErrors(t *testing.T) {
 	}
 }
 
-func TestNewClickHouseConnSuccess(t *testing.T) {
+func TestNewClickHouseConnWithRealServer(t *testing.T) {
 	dsn := os.Getenv("CLICKHOUSE_TEST_DSN")
 	if dsn == "" {
 		t.Skip("CLICKHOUSE_TEST_DSN is not set")

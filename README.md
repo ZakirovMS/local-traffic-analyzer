@@ -179,9 +179,9 @@ flowchart TB
 
     subgraph ReadPath[Уровень чтения]
         APILB[API Load Balancer]
-        API1[API replica 1]
-        API2[API replica 2]
-        APIN[API replica N]
+        API1[API 1]
+        API2[API 2]
+        APIN[API N]
         WEB[React Web UI]
     end
 
@@ -201,9 +201,6 @@ flowchart TB
     APILB --> API1
     APILB --> API2
     APILB --> APIN
-    API1 --> CACHE
-    API2 --> CACHE
-    APIN --> CACHE
     API1 --> CHLB
     API2 --> CHLB
     APIN --> CHLB

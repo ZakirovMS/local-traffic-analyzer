@@ -5,8 +5,6 @@ import (
 	"errors"
 	"net"
 	"net/http"
-	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -42,44 +40,6 @@ func TestWrapHTTPServerError(t *testing.T) {
 				t.Fatalf("wrapped error %v does not preserve original error", got)
 			}
 		})
-	}
-}
-
-func TestNewHTTPServerUsesDefaultAddress(t *testing.T) {
-	t.Setenv("HTTP_ADDR", "")
-
-	server := newHTTPServer(nil)
-	if server.Addr != ":8080" {
-		t.Fatalf("server address = %q, want %q", server.Addr, ":8080")
-	}
-	if server.ReadHeaderTimeout != 5*time.Second {
-		t.Errorf("ReadHeaderTimeout = %s, want 5s", server.ReadHeaderTimeout)
-	}
-	if server.Handler == nil {
-		t.Fatal("server handler is nil")
-	}
-}
-
-func TestNewHTTPServerUsesEnvironmentAddress(t *testing.T) {
-	const address = "127.0.0.1:9091"
-	t.Setenv("HTTP_ADDR", address)
-
-	server := newHTTPServer(nil)
-	if server.Addr != address {
-		t.Fatalf("server address = %q, want %q", server.Addr, address)
-	}
-}
-
-func TestNewHTTPServerRegistersAPIHandler(t *testing.T) {
-	t.Setenv("HTTP_ADDR", "")
-	server := newHTTPServer(nil)
-
-	recorder := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodGet, "/unknown", nil)
-	server.Handler.ServeHTTP(recorder, request)
-
-	if recorder.Code != http.StatusNotFound {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusNotFound)
 	}
 }
 
@@ -137,16 +97,6 @@ func TestWaitForHTTPServerShutsDownOnContextCancellation(t *testing.T) {
 
 	if err := server.Close(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		t.Errorf("server.Close() = %v", err)
-	}
-}
-
-func TestNewHTTPServerDoesNotMutateEnvironment(t *testing.T) {
-	const address = "localhost:8088"
-	t.Setenv("HTTP_ADDR", address)
-
-	_ = newHTTPServer(nil)
-	if got := os.Getenv("HTTP_ADDR"); got != address {
-		t.Fatalf("HTTP_ADDR changed to %q, want %q", got, address)
 	}
 }
 

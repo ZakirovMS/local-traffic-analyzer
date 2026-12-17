@@ -79,7 +79,9 @@ func (b *Batcher) FlushDue(now time.Time) error {
 func (b *Batcher) FlushAll() error {
 	for len(b.queue) > 0 {
 		count := min(len(b.queue), b.batchSize)
-		return b.sendFirst(count)
+		if err := b.sendFirst(count); err != nil {
+			return err
+		}
 	}
 
 	return nil

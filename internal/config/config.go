@@ -10,15 +10,20 @@ import (
 )
 
 type Config struct {
+	HTTP       HTTPConfig       `json:"http"`
 	Capture    CaptureConfig    `json:"capture"`
 	GRPC       GRPCConfig       `json:"grpc"`
 	Model      ModelConfig      `json:"model"`
 	ClickHouse ClickHouseConfig `json:"clickhouse"`
 }
 
+type HTTPConfig struct {
+	ListenAddress string `json:"listen_address"`
+}
+
 type CaptureConfig struct {
 	InterfaceName            string `json:"interface_name"`
-	InterfaceType            string `json:"interface_type"` // wifi/ethernet
+	InterfaceType            string `json:"interface_type"`
 	Snaplen                  int32  `json:"snaplen"`
 	Promiscuous              bool   `json:"promiscuous"`
 	PacketTimeoutMs          int64  `json:"packet_timeout_ms"`
@@ -43,18 +48,10 @@ type ClickHouseConfig struct {
 }
 
 func Load(path string) (Config, error) {
-	var cfg Config
-
-	data, err := readConfig(path)
+	cfg, err := loadConfig(path)
 	if err != nil {
 		return cfg, fmt.Errorf("Load: %w", err)
 	}
-
-	if err := json.Unmarshal(data, &cfg); err != nil {
-		return cfg, fmt.Errorf("Load: %w", err)
-	}
-
-	applyDefaults(&cfg)
 
 	if err := validateConfig(cfg); err != nil {
 		return cfg, fmt.Errorf("Load: %w", err)
@@ -63,7 +60,41 @@ func Load(path string) (Config, error) {
 	return cfg, nil
 }
 
+func LoadAPI(path string) (Config, error) {
+	cfg, err := loadConfig(path)
+	if err != nil {
+		return cfg, fmt.Errorf("LoadAPI: %w", err)
+	}
+
+	if err := validateAPIConfig(cfg); err != nil {
+		return cfg, fmt.Errorf("LoadAPI: %w", err)
+	}
+
+	return cfg, nil
+}
+
+func loadConfig(path string) (Config, error) {
+	var cfg Config
+
+	data, err := readConfig(path)
+	if err != nil {
+		return cfg, err
+	}
+
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return cfg, fmt.Errorf("unmarshal config: %w", err)
+	}
+
+	applyDefaults(&cfg)
+
+	return cfg, nil
+}
+
 func applyDefaults(cfg *Config) {
+	if cfg.HTTP.ListenAddress == "" {
+		cfg.HTTP.ListenAddress = ":8080"
+	}
+
 	if cfg.Capture.Snaplen == 0 {
 		cfg.Capture.Snaplen = 65535
 	}
@@ -81,8 +112,21 @@ func applyDefaults(cfg *Config) {
 	}
 }
 
+func validateAPIConfig(cfg Config) error {
+	if cfg.HTTP.ListenAddress == "" {
+		return errors.New("validateAPIConfig: http.listen_address is required")
+	}
+
+	if cfg.ClickHouse.URL == "" {
+		return errors.New("validateAPIConfig: clickhouse.url is required")
+	}
+
+	return nil
+}
+
 func validateConfig(cfg Config) error {
-	if cfg.Capture.InterfaceType != "wifi" && cfg.Capture.InterfaceType != "ethernet" {
+	if cfg.Capture.InterfaceType != "wifi" &&
+		cfg.Capture.InterfaceType != "ethernet" {
 		return errors.New("validateConfig: capture.interface_type must be wifi or ethernet")
 	}
 

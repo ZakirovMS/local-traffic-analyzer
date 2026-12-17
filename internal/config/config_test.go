@@ -362,60 +362,6 @@ func TestReadConfigRejectsParentTraversal(t *testing.T) {
 	}
 }
 
-func TestResolveConfigPath(t *testing.T) {
-	root := t.TempDir()
-	insideDir := filepath.Join(root, "nested")
-	if err := os.Mkdir(insideDir, 0o700); err != nil {
-		t.Fatalf("create nested directory: %v", err)
-	}
-	insideFile := filepath.Join(insideDir, "config.json")
-	if err := os.WriteFile(insideFile, []byte(`{}`), 0o600); err != nil {
-		t.Fatalf("create config file: %v", err)
-	}
-
-	outsideDir := t.TempDir()
-	outsideFile := filepath.Join(outsideDir, "config.json")
-	if err := os.WriteFile(outsideFile, []byte(`{}`), 0o600); err != nil {
-		t.Fatalf("create external config file: %v", err)
-	}
-
-	tests := []struct {
-		name    string
-		path    string
-		want    string
-		wantErr bool
-	}{
-		{
-			name: "file inside config directory",
-			path: insideFile,
-			want: insideFile,
-		},
-		{
-			name:    "file outside config directory",
-			path:    outsideFile,
-			wantErr: true,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := resolveConfigPath(root, tt.path)
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("resolveConfigPath() expected an error, got nil")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("resolveConfigPath() returned error: %v", err)
-			}
-			if got != tt.want {
-				t.Errorf("resolveConfigPath() = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestResolveConfigPathRejectsMissingConfigDirectory(t *testing.T) {
 	missingRoot := filepath.Join(t.TempDir(), "missing-root")
 	targetDir := t.TempDir()

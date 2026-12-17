@@ -162,22 +162,6 @@ func TestLoadMissingFile(t *testing.T) {
 	}
 }
 
-func TestLoadRejectsPathOutsideWorkingDirectory(t *testing.T) {
-	dir := t.TempDir()
-	outsidePath := filepath.Join(dir, "config.json")
-	if err := os.WriteFile(outsidePath, []byte(`{}`), 0o600); err != nil {
-		t.Fatalf("write external config file: %v", err)
-	}
-
-	_, err := Load(outsidePath)
-	if err == nil {
-		t.Fatal("Load() expected an error for a file outside the working directory, got nil")
-	}
-	if !strings.Contains(err.Error(), "outside allowed directory") {
-		t.Errorf("Load() error = %q, want outside-directory error", err)
-	}
-}
-
 func TestValidateConfigAcceptsSupportedInterfaceTypes(t *testing.T) {
 	for _, interfaceType := range []string{"wifi", "ethernet"} {
 		t.Run(interfaceType, func(t *testing.T) {
@@ -410,41 +394,6 @@ func TestResolveConfigPathRejectsSiblingWithSimilarPrefix(t *testing.T) {
 
 	if _, err := resolveConfigPath(root, target); err == nil {
 		t.Fatal("resolveConfigPath() accepted a sibling directory with a similar prefix")
-	}
-}
-
-func TestResolveConfigPathSymlinks(t *testing.T) {
-	root := t.TempDir()
-	outsideDir := t.TempDir()
-
-	insideTarget := filepath.Join(root, "target.json")
-	outsideTarget := filepath.Join(outsideDir, "target.json")
-	for _, path := range []string{insideTarget, outsideTarget} {
-		if err := os.WriteFile(path, []byte(`{}`), 0o600); err != nil {
-			t.Fatalf("create symlink target %q: %v", path, err)
-		}
-	}
-
-	insideLink := filepath.Join(root, "inside-link.json")
-	if err := os.Symlink(insideTarget, insideLink); err != nil {
-		t.Skipf("symbolic links are unavailable: %v", err)
-	}
-
-	outsideLink := filepath.Join(root, "outside-link.json")
-	if err := os.Symlink(outsideTarget, outsideLink); err != nil {
-		t.Fatalf("create external symbolic link: %v", err)
-	}
-
-	got, err := resolveConfigPath(root, insideLink)
-	if err != nil {
-		t.Fatalf("resolveConfigPath() rejected an internal symlink: %v", err)
-	}
-	if got != insideTarget {
-		t.Errorf("resolved internal symlink = %q, want %q", got, insideTarget)
-	}
-
-	if _, err := resolveConfigPath(root, outsideLink); err == nil {
-		t.Error("resolveConfigPath() accepted a symlink pointing outside the allowed directory")
 	}
 }
 

@@ -117,6 +117,34 @@ C4Container
 
 ### 3.7. Контракты API
 
+API использует HTTP и JSON. Версия API: `v1`.
+
+**`GET /api/v1/logs`** — получение записей о сетевых соединениях из ClickHouse.
+
+Поля записи:
+
+| Поле | Тип | Описание |
+|---|---|---|
+| `id` | UUID | Идентификатор записи |
+| `first_packet_timestamp`, `last_packet_timestamp` | DateTime | Время первого и последнего пакета (UTC) |
+| `resp_port` | Integer | Порт назначения |
+| `proto` | String | Протокол |
+| `conn_state` | String | Состояние соединения |
+| `orig_pkts` | Integer | Количество исходящих пакетов |
+| `orig_ip_bytes`, `resp_ip_bytes` | Integer | Объём данных в байтах |
+| `malicious_probability`, `benign_probability` | Float | Вероятности классификации |
+
+**Коды ответа:**
+- `200 OK` — запрос выполнен успешно.
+- `500 Internal Server Error` — ошибка сервера или подключения к ClickHouse.
+
+**Целевые показатели времени отклика:**
+
+| Операция | Время |
+|---|---:|
+| Получение логов | ≤ 500 мс |
+| Обработка ошибочного запроса | ≤ 1 с |
+
 ### 3.8. Схема базы данных
 
 Основная таблица хранит одну строку на один обработанный сетевой поток.
@@ -251,3 +279,47 @@ sequenceDiagram
 ```
 
 ## 4. Инструкция по сборке и запуску
+
+**Зависимости:** Git, Docker Engine, Docker Compose V2.
+
+**Получение проекта:**
+
+```bash
+git clone https://github.com/ZakirovMS/local-traffic-analyzer.git
+cd local-traffic-analyzer
+```
+
+**Сборка и запуск:**
+
+```bash
+docker compose up --build -d
+```
+
+**Проверка состояния и просмотр логов:**
+
+```bash
+docker compose ps
+docker compose logs -f
+docker compose logs -f lta-api
+```
+
+**Адреса сервисов:**
+
+| Компонент | Адрес |
+|---|---|
+| Frontend | `http://localhost:8080` |
+| API | `http://localhost:8081/api/v1/logs` |
+| ClickHouse HTTP | `http://localhost:8123` |
+| ClickHouse Native | `localhost:9000` |
+
+**Остановка:**
+
+```bash
+docker compose down
+```
+
+Данные ClickHouse сохраняются в Docker volume. Повторный запуск без пересборки:
+
+```bash
+docker compose up -d
+```
